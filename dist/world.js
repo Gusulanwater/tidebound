@@ -1,3 +1,4 @@
+import {createFortSkull} from './fort-skull.js';
 import {createSea} from './sea.js';
 /** The sea, sky and the sailing destinations. All meshes are drawn locally. */
 export function makeWorld(THREE, scene) {
@@ -372,12 +373,74 @@ export function makeWorld(THREE, scene) {
       crag(x+range(-13,13),-.9,z+range(-7,7),rx,h,rx*.77,['#69949b','#759c9e','#749897'][j%3]);
     }
   }
+  // Cross the Coral–Beacon and Wreck–Whalebone bearings in chart space.
+  const [a,c,b,,d]=islands;
+  const ux=b.x-a.x,uz=b.z-a.z,vx=d.x-c.x,vz=d.z-c.z;
+  const t=((c.x-a.x)*vz-(c.z-a.z)*vx)/(ux*vz-uz*vx);
+  const fort={x:a.x+t*ux,z:a.z+t*uz,r:5.8};
+  const fortStart=positions.length/3;
+  {
+    const {x,z,r}=fort;
+    crag(x,-.7,z,r,2.5,r*.84,'#525b59');
+    block(x,1.25,z,4.8,2.3,3.2,'#525c60');
+    block(x,1.45,z+1.64,1.2,1.65,.12,'#252e31');
+    for(const dx of [-2.25,2.25])for(const dz of [-1.4,1.4]){
+      const cx=x+dx,cz=z+dz;
+      ringPole([cx,1.1,cz],[cx,4.6,cz],.98,.78,'#46535a',8);
+      ringPole([cx,4.5,cz],[cx,4.76,cz],.94,.94,'#75807a',8);
+      for(let k=0;k<6;k++)block(cx+.75*Math.cos(k*tau/6),4.72,cz+.75*Math.sin(k*tau/6),.32,.43,.32,'#596464');
+    }
+    // Leave an opening in the stockade facing the water, spanned by a timber lintel.
+    const timber=['#614130','#805638','#664c39','#936d49'];
+    for(let k=0;k<43;k++){
+      const angle=k*tau/43;
+      if(Math.abs(angle-Math.PI/2)<.26)continue;
+      const px=x+4.75*Math.cos(angle),pz=z+3.62*Math.sin(angle);
+      const lean=.15*Math.cos(angle),top=range(2.45,3.38);
+      const crown=[px+lean,top,pz+.13*Math.sin(angle)];
+      ringPole([px,.35,pz],crown,.3,.25,timber[k%4],6);
+      ringPole(crown,[crown[0]+lean,top+.53,crown[2]],.25,.015,'#b39066',6);
+    }
+    for(const side of [-1,1]){
+      ringPole([x+side*1.2,.1,z+3.52],[x+side*1.25,3.85,z+3.52],.32,.29,timber[0]);
+      for(const y of [3.25,3.47])ringPole([x+side*1.25,y,z+3.52],[x+side*1.25,y+.12,z+3.52],.32,.32,'#bfa073');
+    }
+    block(x,3.35,z+3.52,3.35,.42,.55,timber[1]);
+    // A braced timber lookout rises above the old stone keep.
+    const tx=x-2.8,tz=z-.55;
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      ringPole([tx+sx*1.16,1,tz+sz],[tx+sx*.79,7.05,tz+sz*.70],.20,.14,timber[1]);
+      ringPole([tx+sx,3,tz+sz*.85],[tx-sx*.82,5.8,tz+sz*.70],.09,.09,timber[3]);
+    }
+    for(let k=0;k<8;k++)block(tx-1.08+k*.31,5.97,tz,.30,.17,2.16,timber[k%4]);
+    for(const side of [-1,1]){
+      block(tx,6.86,tz+side*.72,1.85,.12,.14,timber[1]);
+      block(tx+side*.81,6.86,tz,.14,.12,1.55,timber[1]);
+    }
+    for(let k=0;k<9;k++)block(tx,2.15+k*.43,tz+1.02,.60,.10,.12,'#b2956c');
+    for(const side of [-1,1])block(tx+side*.32,1.95,tz+1.02,.10,4.15,.12,timber[0]);
+    function tornFlag(px,base,pz,length){
+      ringPole([px,base,pz],[px,base+2.2,pz],.095,.065,'#554334');
+      const at=(u,v)=>[px+length*u,base+2.1-.20*u-v,pz+.23*Math.sin(5*u)];
+      for(let k=0;k<6;k++){
+        const u=k/6,w=(k+1)/6,ink=k%2?'#764443':'#66363a';
+        quad(at(u,0),at(w,0),at(w,.46),at(u,.46),ink);
+        tri(at(u,.45),at(w,.45),at(w,.72+.25*(k%2)),ink);
+      }
+    }
+    tornFlag(tx-.8,6.9,tz,2.7);tornFlag(x+2.2,4.7,z+1.4,1.9);
+    for(let k=0;k<6;k++){
+      const angle=k*tau/6;
+      crag(x+Math.cos(angle)*4,-.4,z+Math.sin(angle)*3.4,.62,1.65,.68,'#59656a');
+    }
+  }
+  for(const p of [...islands,fort]){p.x*=2;p.z*=2;p.r*=2}
   let geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.scale(2,2,2);geometry.computeVertexNormals();
   const land=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,side:THREE.DoubleSide}));
   land.castShadow=true;land.receiveShadow=true;scene.add(land);
-  scene.fog=new THREE.FogExp2(0x9fcbd0,.0063);
+  scene.fog=new THREE.Fog(0x9fcbd0,40,216);
   scene.background=new THREE.Color(0x8bc9dc);
 
   const sky=new THREE.Mesh(new THREE.SphereGeometry(435,36,24), new THREE.ShaderMaterial({
@@ -402,6 +465,12 @@ export function makeWorld(THREE, scene) {
         gl_FragColor=vec4(color,1.);
       }`
   }));sky.renderOrder=-20;scene.add(sky);
-  const sea=createSea(THREE,scene,islands);
-  return {islands,land,update:sea.update,height:sea.height};
+  land.userData.chartVertexCount=fortStart;
+  const shores=[...islands,fort];
+  const sea=createSea(THREE,scene,shores);
+  const updateSkull=createFortSkull(THREE,scene,fort);
+  function update(t,x,z,heading,speed){
+    sea.update(t,x,z,heading,speed);updateSkull(t,x,z);
+  }
+  return {islands,shores,fort,land,update,height:sea.height};
 }

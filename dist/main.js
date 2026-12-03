@@ -1,4 +1,5 @@
 import {createSalvage} from './salvage.js';
+import {anchorAudio} from './anchor-audio.js';
 import {makeAnchor} from './anchor.js';
 import {liveries} from './liveries.js';
 import {makeBroadside} from './broadside.js';
@@ -24,7 +25,10 @@ const world=makeWorld(THREE,scene), islands=world.islands;
 const updateGulls=createGulls(THREE,scene,islands);
 const ship=makeShip(THREE); scene.add(ship);
 const broadside=makeBroadside(THREE,scene,ship,world);
-const anchor=makeAnchor(THREE,ship,broadside.splash,world.height,byId('anchor-status'));
+const deckAudio=anchorAudio();
+window.addEventListener('keydown',()=>deckAudio.arm(),{capture:true});
+window.addEventListener('pointerdown',()=>deckAudio.arm(),{capture:true});
+const anchor=makeAnchor(THREE,ship,broadside.splash,world.height,byId('anchor-status'),deckAudio);
 const maxSailingSpeed=14;
 const sailTravelSeconds=1;
 let sailSet=0,sailTarget=0;
@@ -46,7 +50,7 @@ const tales=[
  ['SALTGLASS ISLE','盐光','淡青色的晶簇从礁石上长出来。旧日盐工把最亮的一支留给从沉船湾归来的船员认路。','航路笔记','从灯塔岬沿东北航线驶过浅滩，盐晶岛在东部海湾等你。']
 ];
 let renderer;
-try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));byId('world').append(renderer.domElement)}catch{byId('world').style.background='linear-gradient(#99d7df,#459c9b 45%,#09676c)';}
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;byId('world').append(renderer.domElement)}catch{byId('world').style.background='linear-gradient(#99d7df,#459c9b 45%,#09676c)';}
 const camera=new THREE.PerspectiveCamera(25,1,.15,660);
 let saved={};try{saved=JSON.parse(localStorage.getItem('tidebound-v1')||'{}')||{}}catch{}
 let visit=new Set((Array.isArray(saved.visit)?saved.visit:[]).filter(i=>Number.isInteger(i)&&islands[i])), target=islands[saved.target]?Number(saved.target):0;
@@ -58,25 +62,77 @@ if(fired.size===2)earned.add('twin');
 let equipped=liveries.find(s=>s.id===saved.equipped&&(!s.achievement||earned.has(s.id)))??liveries[0];
 ship.userData.applyLivery(equipped);
 const spawn=islands[0];
-let x=spawn.x+13,z=spawn.z+15,heading=.12,speed=0,last=0,time=0,drag=null;
+let x=spawn.x+26,z=spawn.z+30,heading=.12,speed=0,last=0,time=0,drag=null;
 const focus=new THREE.Vector3(x,2,z), desired=new THREE.Vector3(), offset=new THREE.Vector3();
-const pan=new THREE.Vector2();
+const pan=new THREE.Vector2(),cameraLead=new THREE.Vector2();
 let zoom=1,range=innerWidth/innerHeight<.95?67:56;
+let cameraSpeedBlend=0;
 const keys=new Set();
 const stock=Object.fromEntries(['木料','帆布','星砂弹'].map(k=>[k,Number.isSafeInteger(saved.stock?.[k])&&saved.stock[k]>=0?saved.stock[k]:0]));
+const maxHull=100,repairAmount=25;
+let hull=Number.isFinite(saved.hull)&&saved.hull>0?Math.min(maxHull,saved.hull):maxHull;
+let sankAt=null,lastShore=null;
+let hullHitAt=-Infinity,hitPitch=0,hitRoll=0;
+const bar=byId('hull-bar'),barPoint=new THREE.Vector3();
+function damageHull(amount){
+ if(sankAt!==null||!Number.isFinite(amount)||amount<=0)return;
+ hull=Math.max(0,hull-amount);save();
+ if(hull>0)return;
+ sankAt=performance.now();keys.clear();stopShip();anchor.reset();broadside.cancel();salvage.cancel();
+ if(dialog.open)dialog.close();
+ byId('seascape').inert=true;notify('船体沉没 · 即将重新起航');
+ window.setTimeout(()=>location.reload(),3200);
+}
+broadside.registerTarget(ship,{radius:2.5,localCenter:new THREE.Vector3(0,1,0),receiveDamage:damageHull});
+ship.addEventListener('cannon-hit',event=>damageHull(event.damage));
+function drawHealth(){
+ bar.hidden=hull===maxHull||dialog.open;
+ if(bar.hidden)return;
+ // Project the lowest hull point, so the bar sits below the ship on every heading.
+ let bottom=-Infinity;
+ for(const z of [-5.4,4.85])for(const x of [-1.9,1.9]){
+   ship.localToWorld(barPoint.set(x,-.65,z)).project(camera);bottom=Math.max(bottom,(1-barPoint.y)*50);
+ }
+ barPoint.copy(ship.position).project(camera);
+ bar.style.left=(barPoint.x+1)*50+'%';bar.style.top=bottom+'%';
+ bar.firstElementChild.style.transform='scaleX('+hull/maxHull+')';
+ bar.setAttribute('aria-valuenow',String(hull));
+}
+const blastDrift=new THREE.Vector2();
+function rockHull(now,nx,nz,amplitude){
+ hullHitAt=now;
+ hitPitch=amplitude*(nx*Math.sin(heading)+nz*Math.cos(heading));
+ hitRoll=-amplitude*(nx*Math.cos(heading)-nz*Math.sin(heading));
+}
+function applyBlast(center,radius){
+ const dx=x-center.x,dz=z-center.z,d=Math.hypot(dx,dz);
+ broadside.splash(center,1.8);
+ deckAudio.explosion(1/(1+d/22));
+ if(d>=radius||sankAt!==null)return;
+ const nx=d?dx/d:Math.sin(heading),nz=d?dz/d:Math.cos(heading);
+ rockHull(performance.now(),nx,nz,.42*(1-d/radius));
+ const impulse=54*(1/Math.max(1,d)-1/radius);
+ // At exact overlap, push opposite the bow as the radial direction is undefined.
+ blastDrift.x+=impulse*nx;
+ blastDrift.y+=impulse*nz;
+ const contactRadius=2.5;
+ const falloff=1-Math.max(0,d-contactRadius)/(radius-contactRadius);
+ damageHull(Math.ceil(maxHull*.20*falloff));
+}
 const salvage=createSalvage(THREE,scene,ship,world,name=>{
  const item=Object.keys(stock)[Math.floor(Math.random()*3)],count=item==='星砂弹'?4:1+Math.floor(Math.random()*4);
  stock[item]+=count;save();notify(name+'已上船 · '+item+' +'+count);
-});
+},applyBlast);
 broadside.loadAmmo=()=>{if(stock['星砂弹']<4)return false;stock['星砂弹']-=4;save();return true};
-function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit],fired:[...fired],earned:[...earned],equipped:equipped.id,stock}))}catch{}}
+function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit],fired:[...fired],earned:[...earned],equipped:equipped.id,stock,hull}))}catch{}}
+if(saved.hull===0)save();
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
 function show(html){anchor.release();broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
 const updateLettering=createIslandLettering(islands,byId('island-labels'),dock,byId('island-bearing'));
-const mountChart=makeChart(world.land,islands);
+const mountChart=makeChart(world.land,islands,world.fort);
 function chart(){
- show('<div class="eyebrow">TIDEBOUND ARCHIPELAGO</div><h2>群岛航海图</h2><div class="atlas" aria-label="北朝上的群岛航海图"><span class="map-n">▲ N</span><span class="map-s">S</span><span class="map-w">W</span><span class="map-e">E</span></div><p class="chart-key"><span>▲ 当前船位与航向</span><span>点击岛名抵达锚地</span></p>');
+ show('<section class="chart-sheet" aria-label="群岛航海图"><div class="chart-scroll" tabindex="0" aria-label="航海图视窗"><div class="atlas"></div></div><h2>群岛航海图</h2><div class="chart-tools"><span>▲ 船位</span><button type="button" aria-label="放大航海图" aria-pressed="false">2×</button></div></section>');
  mountChart(page.querySelector('.atlas'),x,z,heading,visit);
 }
 let noticeTimer;
@@ -177,6 +233,12 @@ function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div>
  const heading=page.querySelector('h2');heading.tabIndex=-1;heading.focus();
 }
 function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格，锚链在半秒内放尽；转舵中抛锚可急转。再次按住空格三秒升锚，提前松开会重新落锚。</p><p>指针精准指在漂流木箱或木桶上，左键发射钩枪。每舷从正前方向外转 120°，钩索最长 50 米；收回的物资可在选项里查看。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
+function openHold(){
+ show('<h2>船舱物资</h2>'+Object.entries(stock).map(([k,v])=>'<p>'+k+'　× '+v+'</p>').join('')+'<p>星砂弹满四枚时，下次齐射自动装填。</p><p id="repair-info"></p><button class="action" id="repair">消耗 1 木料修复船体</button>　<button class="menu-guide" data-options>返回选项</button>');
+ byId('repair-info').textContent='船体 '+hull+' / '+maxHull+' · 每份木料修复 '+repairAmount+' 点';
+ const repair=byId('repair');repair.disabled=stock['木料']<1||hull===maxHull||sankAt!==null;
+ repair.onclick=()=>{if(stock['木料']<1||hull>=maxHull||sankAt!==null)return;stock['木料']--;hull=Math.min(maxHull,hull+repairAmount);save();openHold()};
+}
 function options(){
  show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
  const list=page.querySelector('.option-list');
@@ -189,15 +251,15 @@ function options(){
  const achievements=document.createElement('button');achievements.textContent='航海成就';
  achievements.onclick=()=>collection();list.append(achievements);
  const cargo=document.createElement('button');cargo.textContent='船舱物资';
- cargo.onclick=()=>{show('<h2>船舱物资</h2>'+Object.entries(stock).map(([k,v])=>'<p>'+k+'　× '+v+'</p>').join('')+'<p>星砂弹满四枚时，下次齐射自动装填。</p><button class="menu-guide" data-options>返回选项</button>')};
+ cargo.onclick=openHold;
  list.append(cargo);list.firstElementChild?.focus();
 }
 byId('options').onclick=options;
 byId('map').onclick=chart;byId('close').onclick=()=>dialog.close();
-page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;salvage.cancel();anchor.reset();stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
+page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;blastDrift.set(0,0);salvage.cancel();anchor.reset();stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
-window.addEventListener('keydown',e=>{if(e.code==='Escape'){
+window.addEventListener('keydown',e=>{if(sankAt!==null)return;if(e.code==='Escape'){
  e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
 }if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(e.code==='Space'&&!(e.target instanceof HTMLElement&&e.target.closest('button,a,input'))){
  e.preventDefault();if(!e.repeat)anchor.press(performance.now(),speed,steering());return;
@@ -258,7 +320,11 @@ if(canvas){
  window.addEventListener('blur',()=>broadside.cancel());
  canvas.onwheel=e=>{e.preventDefault();zoom=THREE.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.08,.72,1.4)};
 }
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer?.setSize(innerWidth,innerHeight)}resize();window.addEventListener('resize',resize);
+function resize(){
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer?.setPixelRatio(Math.min(devicePixelRatio,2.5));
+ renderer?.setSize(innerWidth,innerHeight);
+}resize();window.addEventListener('resize',resize);
 let introStarted=false;
 function startIntro(){
  introStarted=true;
@@ -287,7 +353,7 @@ function tick(now){
  const elapsed=last?(now-last)/1000:0;
  const dt=Math.min(elapsed,.05);last=now;time+=dt;
  let turn=0;
- if(!dialog.open){
+ if(!dialog.open&&sankAt===null){
  const brake=anchor.step(now,dt);
  turn=steering()*1.22;
  const delta=sailTarget-sailSet;
@@ -296,32 +362,69 @@ function tick(now){
  speed=brake.locked?brake.speed:Math.min(sailSpeed,speed+maxSailingSpeed*elapsed);
  const oldX=x,oldZ=z;
  heading+=brake.locked?brake.yaw:turn*dt;
- x=THREE.MathUtils.clamp(x-Math.sin(heading)*speed*dt,-97,97);z=THREE.MathUtils.clamp(z-Math.cos(heading)*speed*dt,-87,58);
- for(const p of islands){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<p.r+3&&d>.001){x=p.x+dx/d*(p.r+3);z=p.z+dz/d*(p.r+3);}}
+ const decay=Math.exp(-2.4*dt),driftStep=(1-decay)/2.4;
+ x=THREE.MathUtils.clamp(x+blastDrift.x*driftStep-Math.sin(heading)*speed*dt,-194,194);z=THREE.MathUtils.clamp(z+blastDrift.y*driftStep-Math.cos(heading)*speed*dt,-174,116);
+ blastDrift.multiplyScalar(decay);
+ let touching=null;
+ for(const island of world.shores){
+   const dx=x-island.x,dz=z-island.z,d=Math.hypot(dx,dz),edge=island.r+3;
+   if(d<edge+.25&&lastShore===island)touching=island;
+   if(d>=edge||d<.001)continue;
+   touching=island;
+   const approach=dt>0?((oldX-x)*dx+(oldZ-z)*dz)/(d*dt):0;
+   x=island.x+dx/d*edge;z=island.z+dz/d*edge;
+   if(island!==lastShore&&approach>0){
+     const hard=approach>4,amplitude=hard?.23:.085;
+     rockHull(now,dx/d,dz/d,amplitude);
+     deckAudio.shoreImpact(hard);
+     damageHull(maxHull*(hard?.10:.05));
+   }
+ }
+ lastShore=touching;
  if(dt>0&&speed>0&&Math.hypot(x-oldX,z-oldZ)<speed*dt*.08)stopShip();
  }
  const foreX=Math.sin(heading),foreZ=Math.cos(heading);
  const pitch=(world.height(x+3*foreX,z+3*foreZ,time)-world.height(x-3*foreX,z-3*foreZ,time))/6;
  const roll=(world.height(x+1.6*foreZ,z-1.6*foreX,time)-world.height(x-1.6*foreZ,z+1.6*foreX,time))/3.2;
  ship.position.set(x,world.height(x,z,time),z);
- ship.rotation.set(-pitch*.8,heading,roll*.78,'YXZ');
+ const hitAge=(now-hullHitAt)/1000;
+ const rock=hitAge<1?Math.sin(hitAge*25)*Math.exp(-hitAge*5.8):0;
+ ship.rotation.set(-pitch*.8+hitPitch*rock,heading,roll*.78+hitRoll*rock,'YXZ');
+ if(sankAt!==null){
+   const u=THREE.MathUtils.clamp((now-sankAt)/3000,0,1);
+   ship.position.y-=13*u*u;ship.rotation.z+=u*.9;ship.rotation.x+=u*.33;
+ }
  ship.userData.update(time,sailSet,dialog.open?0:steering(),dt);anchor.draw(time);
  updateGulls(time);
  light.position.set(x-26,42,z+9);light.target.position.set(x,0,z);
  if(!drag)pan.multiplyScalar(Math.exp(-dt*2));
- desired.set(x+pan.x,2,z+pan.y);
- focus.lerp(desired,1-Math.exp(-dt*6));
+
  range=THREE.MathUtils.damp(range,(camera.aspect<.95?67:56)*zoom,5,dt);
  offset.setFromSphericalCoords(range,Math.PI*.31,0);
  // Raise the camera above its normal resting position without changing the compass bearing.
- offset.y+=24*zoom*THREE.MathUtils.smoothstep(speed/maxSailingSpeed,0,1);
+ const speedBlend=THREE.MathUtils.smoothstep(speed/maxSailingSpeed,0,1);
+ cameraSpeedBlend=THREE.MathUtils.damp(cameraSpeedBlend,speedBlend,7,dt);
+ offset.y+=24*zoom*cameraSpeedBlend;
+ offset.multiplyScalar(1+cameraSpeedBlend);
+ // Keep north up. Leave room below the focal point for the ship even on a southerly course.
+ const leadScale=zoom*speedBlend;
+ const leadDamping=speedBlend>0.5?3:1.65;
+ cameraLead.x=THREE.MathUtils.damp(cameraLead.x,-foreX*8*leadScale,leadDamping,dt);
+ cameraLead.y=THREE.MathUtils.damp(cameraLead.y,-(7+foreZ*5)*leadScale,leadDamping,dt);
+ desired.set(x+pan.x+cameraLead.x,2,z+pan.y+cameraLead.y);
+ focus.lerp(desired,1-Math.exp(-dt*6));
+ // Measure the haze band from the sailing area as the camera pulls back.
+ const viewDistance=offset.length();
+ scene.fog.near=Math.max(1,viewDistance-16);
+ scene.fog.far=viewDistance+160;
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
  camera.updateMatrixWorld();broadside.tick(camera,time,dt);
- salvage.tick(time,dialog.open?0:dt);world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
+ salvage.tick(time,dialog.open||sankAt!==null?0:dt);world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
+ drawHealth();
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
  const near=nearby();
- updateLettering(camera,x,z,near,dialog.open||!renderer);
+ updateLettering(camera,x,z,near,dialog.open||sankAt!==null||!renderer);
  if(!introStarted)startIntro();
  requestAnimationFrame(tick)
 }

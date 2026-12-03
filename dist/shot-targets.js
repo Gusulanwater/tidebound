@@ -2,15 +2,15 @@
 // cannon-hit and destroyed events without depending on the visual effects.
 export function createShotTargets(T){
  const targets=new Map(),center=new T.Vector3(),scale=new T.Vector3(),delta=new T.Vector3(),offset=new T.Vector3();
- function register(object,{radius,health=100,localCenter=new T.Vector3()}){
+ function register(object,{radius,health=100,localCenter=new T.Vector3(),receiveDamage}){
    if(!(Number.isFinite(radius)&&radius>0&&Number.isFinite(health)&&health>0))throw new RangeError('Invalid target radius or health');
-   const target={object,radius,health,localCenter:localCenter.clone()};
+   const target={object,radius,health,receiveDamage,localCenter:localCenter.clone()};
    targets.set(object,target);return ()=>{if(targets.get(object)===target)targets.delete(object)};
  }
- function sweep(from,to,ballRadius){
+ function sweep(from,to,ballRadius,source){
    delta.subVectors(to,from);const a=delta.lengthSq();let first=null;
    for(const target of targets.values()){
-     if(!target.object.parent)continue;
+     if(target.object===source||!target.object.parent)continue;
      target.object.localToWorld(center.copy(target.localCenter));
      target.object.getWorldScale(scale);
      const r=target.radius*Math.max(Math.abs(scale.x),Math.abs(scale.y),Math.abs(scale.z))+ballRadius;
@@ -23,6 +23,7 @@ export function createShotTargets(T){
    return first;
  }
  function damage(target,shot,point){
+   if(target.receiveDamage){target.receiveDamage(shot.damage,shot,point);return}
    target.health=Math.max(0,target.health-shot.damage);
    const event={shotId:shot.id,damage:shot.damage,health:target.health,point:point.clone()};
    target.object.dispatchEvent({type:'cannon-hit',...event});

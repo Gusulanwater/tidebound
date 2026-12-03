@@ -24,13 +24,14 @@ export function cannonEffects(T,scene){
      puff(origin,v,.39+Math.random()*.31,.68+Math.random()*.42,i%2?0xfff5df:0xcfd4ca,'smoke');
    }
  }
- function splash(pos){
+ function splash(pos,scale=1){
    const ring=new T.Mesh(ringGeo,ringMat);ring.rotation.x=-Math.PI/2;scene.add(ring);
    ring.position.copy(pos);ring.position.y+=.08;rings.push({ring,age:0});
-   for(let i=0;i<14;i++){
-     const a=i*Math.PI*2/14,r=1.1+Math.random()*2.7;
-     puff(pos,new T.Vector3(Math.sin(a)*r,3.4+Math.random()*3.8,Math.cos(a)*r),
-       .13+Math.random()*.19,.46+Math.random()*.26,i%3?0xc2f7f2:0xffffff,'drop',1.9);
+   const count=Math.round(14*scale);
+   for(let i=0;i<count;i++){
+     const a=i*Math.PI*2/count,r=1.1+Math.random()*2.7;
+     puff(pos,new T.Vector3(Math.sin(a)*r,3.4+Math.random()*3.8,Math.cos(a)*r).multiplyScalar(scale),
+       (.13+Math.random()*.19)*scale,(.46+Math.random()*.26)*Math.sqrt(scale),i%3?0xc2f7f2:0xffffff,'drop',1.9);
    }
  }
  function impact(pos){

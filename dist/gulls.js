@@ -18,7 +18,7 @@ export function createGulls(THREE, scene, islands) {
     torso.scale.set(.13,.12,.34);bill.scale.set(.065,.05,.15);bill.position.set(0,.035,-.29);
     const pair=wings.map(g=>new THREE.Mesh(g,[white,ink]));
     bird.add(torso,bill,...pair);scene.add(bird);
-    return {bird,pair,island,phase:k*2.7+i*1.3,radius:6.1+i*1.9,altitude:5.9+i*1.7};
+    return {bird,pair,island,phase:k*2.7+i*1.3,radius:island.r*(.74+i*.23),altitude:island.r*(.72+i*.2)};
   }));
   return time=>{
     for(const {bird,pair,island,phase,radius,altitude} of flock){

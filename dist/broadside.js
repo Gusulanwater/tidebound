@@ -3,7 +3,7 @@ import {createShotTargets} from './shot-targets.js';
 // Solid cannonballs follow the preview curve until their first impact.
 export function makeBroadside(T,scene,ship,world={}){
  const height=world.height??(()=>0);
- const fx=cannonEffects(T,scene),sound=cannonAudio(),targets=createShotTargets(T);
+ const fx=cannonEffects(T,scene),sound=cannonAudio(),targets=world.shotTargets??(world.shotTargets=createShotTargets(T));
  const radius=.31,damage=25;
  const terrainRay=new T.Raycaster(),step=new T.Vector3(),next=new T.Vector3();
  let shotId=0;
@@ -94,7 +94,7 @@ export function makeBroadside(T,scene,ship,world={}){
    for(let i=salvos.length-1;i>=0;i--){
      const shot=salvos[i],from=shot.ball.position;shot.age+=dt;
      sample(shot.path,shot.age/.95,next);
-     const contact=targets.sweep(from,next,radius);
+     const contact=targets.sweep(from,next,radius,ship);
      let fraction=contact?.fraction??Infinity,kind='target';
      // Compare water, scenery and target contacts along the same frame segment.
      const before=from.y-radius-height(from.x,from.z,t-dt),after=next.y-radius-height(next.x,next.z,t);
@@ -102,7 +102,7 @@ export function makeBroadside(T,scene,ship,world={}){
        const waterAt=before<=0?0:before/(before-after);
        if(waterAt<fraction){fraction=waterAt;kind='water'}
      }
-     if(world.land&&world.islands.some(p=>Math.hypot(next.x-p.x,next.z-p.z)<p.r+4)){
+     if(world.land&&(world.shores??world.islands).some(p=>Math.hypot(next.x-p.x,next.z-p.z)<p.r+4)){
        step.subVectors(next,from);const length=step.length();
        if(length>0){
          terrainRay.set(from,step.multiplyScalar(1/length));terrainRay.far=length+radius;

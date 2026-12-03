@@ -1,6 +1,6 @@
 import {anchorAudio} from './anchor-audio.js';
 // A fresh press releases the anchor. A separate, uninterrupted hold weighs it.
-export function makeAnchor(T,ship,splash,height,status){
+export function makeAnchor(T,ship,splash,height,status,audio=anchorAudio()){
   // The deck is 1.66 high here. Foremast and mainmast stand at z=-2.63 and +0.05.
   const base=new T.Group();base.name='Anchor capstan';base.position.set(.18,1.63,-1.29);ship.add(base);
   const rotor=new T.Group();rotor.name='Four-bar spindle';base.add(rotor);
@@ -28,7 +28,6 @@ export function makeAnchor(T,ship,splash,height,status){
   // Paid-out chain length divided by drum radius gives its angular travel.
   const angularTravel=3.05/.31;
   const dropMs=500,hoistMs=3000,anglePerTooth=Math.PI/4;
-  const audio=anchorAudio();
   let dropFrom=0,previousTooth=0;
   let state='up',started=0,depth=0,entrySpeed=0,swerve=0,pivotAge=0,splashPending=false;
   function press(now,speed,steer){

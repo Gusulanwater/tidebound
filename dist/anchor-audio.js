@@ -76,5 +76,16 @@ export function anchorAudio(){
     grain(3100,610,.32,.19,'lowpass');
     tone(160,78,.10,.12,'sine');
   }
-  return {arm,tooth,drop,stop,splash,takeStrain};
+  function shoreImpact(hard){
+    if(ctx?.state!=='running')return;
+    grain(hard?1750:850,230,hard?.46:.17,hard?.29:.18,'bandpass');
+    tone(hard?142:108,hard?49:74,hard?.42:.13,hard?.36:.16,'triangle');
+    if(hard)tone(340,125,.15,.09,'triangle');
+  }
+  function explosion(level){
+    if(ctx?.state!=='running')return;
+    grain(3600,180,.58*level,.37,'lowpass');
+    tone(135,38,.65*level,.48,'sine');
+  }
+  return {arm,tooth,drop,stop,splash,takeStrain,shoreImpact,explosion};
 }
