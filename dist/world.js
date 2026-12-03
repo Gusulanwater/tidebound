@@ -323,5 +323,5 @@ export function makeWorld(THREE, scene) {
       }`
   }));sky.renderOrder=-20;scene.add(sky);
   const sea=createSea(THREE,scene,islands);
-  return {islands,update:sea.update,height:sea.height};
+  return {islands,land,update:sea.update,height:sea.height};
 }

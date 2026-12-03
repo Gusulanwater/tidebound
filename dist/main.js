@@ -1,3 +1,4 @@
+import {makeChart} from './chart.js';
 import * as THREE from './vendor/three.module.js';
 import {createGulls} from './gulls.js';
 import {makeShip} from './ship.js';
@@ -36,9 +37,10 @@ function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,v
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
 function show(html){page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
+const mountChart=makeChart(world.land,islands);
 function chart(){
- const markers=islands.map((p,i)=>'<b style="left:'+((p.x+110)/220*100)+'%;top:'+((p.z+95)/155*100)+'%">'+['①','②','③'][i]+'</b>').join('');
- show('<div class="eyebrow">SEA CHART</div><h2>群岛航海图</h2><div class="chart" aria-label="岛屿位置">'+markers+'<i style="left:'+THREE.MathUtils.clamp((x+110)/220*100,2,98)+'%;top:'+THREE.MathUtils.clamp((z+95)/155*100,4,96)+'%">⛵</i></div><div class="ports">'+islands.map((p,i)=>'<button class="port" data-route="'+i+'"><b>'+['①','②','③'][i]+'　'+p.name+'</b><small>'+(visit.has(i)?'已探访 · ':'')+Math.round(distance(i))+' 海尺 · 抵达</small></button>').join('')+'</div><p class="note">选择岛屿可快速抵达锚地，再靠岸探索。</p>');
+ show('<div class="eyebrow">TIDEBOUND ARCHIPELAGO</div><h2>群岛航海图</h2><div class="atlas" aria-label="北朝上的群岛航海图"><span class="map-n">▲ N</span><span class="map-s">S</span><span class="map-w">W</span><span class="map-e">E</span></div><p class="chart-key"><span>▲ 当前船位与航向</span><span>点击岛名抵达锚地</span></p>');
+ mountChart(page.querySelector('.atlas'),x,z,heading,visit);
 }
 function dock(){const i=nearby();if(i<0)return;speed=0;visit.add(i);save();const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
 function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按 W 扬帆加速，S 减速或倒航。用 A、D 左右转舵，拖动画面查看周围，滚轮可调整远近。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
@@ -52,7 +54,7 @@ for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys
 const canvas=renderer?.domElement;
 if(canvas){
  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
- canvas.onpointermove=e=>{if(!drag)return;const dx=(e.clientX-drag.x)*.06,dy=(e.clientY-drag.y)*.08;pan.x=THREE.MathUtils.clamp(pan.x-dx-dy,-13,13);pan.y=THREE.MathUtils.clamp(pan.y+dx-dy,-13,13);drag={x:e.clientX,y:e.clientY}};
+ canvas.onpointermove=e=>{if(!drag)return;const dx=(e.clientX-drag.x)*.06,dy=(e.clientY-drag.y)*.08;pan.x=THREE.MathUtils.clamp(pan.x-dx,-13,13);pan.y=THREE.MathUtils.clamp(pan.y-dy,-13,13);drag={x:e.clientX,y:e.clientY}};
  canvas.onlostpointercapture=()=>drag=null;
  canvas.onwheel=e=>{e.preventDefault();zoom=THREE.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.08,.72,1.4)};
 }
@@ -79,7 +81,7 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  desired.set(x+pan.x,2,z+pan.y);
  focus.lerp(desired,1-Math.exp(-dt*6));
  range=THREE.MathUtils.damp(range,((camera.aspect<.95?67:56)+Math.abs(speed)*.35)*zoom,5,dt);
- offset.setFromSphericalCoords(range,Math.PI*.31,Math.PI*.25);
+ offset.setFromSphericalCoords(range,Math.PI*.31,0);
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
  world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
