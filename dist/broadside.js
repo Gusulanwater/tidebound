@@ -118,5 +118,5 @@ export function makeBroadside(T,scene,ship,world={}){
      scene.remove(shot.ball);salvos.splice(i,1);
    }
  }
- return {registerTarget:targets.register,locate,cancel,release,tick,press(){sound.arm();down=true},leave(){if(!down)cancel()}};
+ return {splash:fx.splash,registerTarget:targets.register,locate,cancel,release,tick,press(){sound.arm();down=true},leave(){if(!down)cancel()}};
 }

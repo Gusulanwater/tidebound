@@ -1,3 +1,4 @@
+import {makeAnchor} from './anchor.js';
 import {liveries} from './liveries.js';
 import {makeBroadside} from './broadside.js';
 import {createIslandLettering} from './island-lettering.js';
@@ -22,6 +23,7 @@ const world=makeWorld(THREE,scene), islands=world.islands;
 const updateGulls=createGulls(THREE,scene,islands);
 const ship=makeShip(THREE); scene.add(ship);
 const broadside=makeBroadside(THREE,scene,ship,world);
+const anchor=makeAnchor(THREE,ship,broadside.splash,world.height,byId('anchor-status'));
 const maxSailingSpeed=14;
 const sailTravelSeconds=1;
 let sailSet=0,sailTarget=0;
@@ -61,7 +63,7 @@ const keys=new Set();
 function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit],fired:[...fired],earned:[...earned],equipped:equipped.id}))}catch{}}
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
-function show(html){broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
+function show(html){anchor.release();broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
 const updateLettering=createIslandLettering(islands,byId('island-labels'),dock);
 const mountChart=makeChart(world.land,islands);
 function chart(){
@@ -139,7 +141,7 @@ function openSection(section,islandIndex){
  page.querySelector('h2').focus();
 }
 function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
-function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
+function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格抛锚，转舵中抛锚可急转。再次按住空格五秒升锚，提前松开会重新落锚。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
 function options(){
  show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
  const list=page.querySelector('.option-list');
@@ -155,13 +157,19 @@ function options(){
 }
 byId('options').onclick=options;
 byId('map').onclick=chart;byId('close').onclick=()=>dialog.close();
-page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
+page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;anchor.reset();stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 window.addEventListener('keydown',e=>{if(e.code==='Escape'){
  e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
-}if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code);if(!e.repeat)setSailCommand(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
-window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+}if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(e.code==='Space'&&!(e.target instanceof HTMLElement&&e.target.closest('button,a,input'))){
+ e.preventDefault();if(!e.repeat)anchor.press(performance.now(),speed,steering());return;
+}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code);if(!e.repeat)setSailCommand(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')anchor.release()});
+function interruptControls(){keys.clear();anchor.release()}
+window.addEventListener('blur',interruptControls);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptControls()});
+function steering(){return Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||keys.has('ArrowRight'))}
 const canvas=renderer?.domElement;
 if(canvas){
  let active=null,touchStart=null;
@@ -233,12 +241,14 @@ function tick(now){
  const dt=Math.min(elapsed,.05);last=now;time+=dt;
  let turn=0;
  if(!dialog.open){
-turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||keys.has('ArrowRight')))*1.22;
+ const brake=anchor.step(now,dt);
+ turn=steering()*1.22;
  const delta=sailTarget-sailSet;
  sailSet+=Math.sign(delta)*Math.min(Math.abs(delta),elapsed/sailTravelSeconds);
- speed=maxSailingSpeed*sailSet;
+ const sailSpeed=maxSailingSpeed*sailSet;
+ speed=brake.locked?brake.speed:Math.min(sailSpeed,speed+maxSailingSpeed*elapsed);
  const oldX=x,oldZ=z;
- heading+=turn*dt;
+ heading+=brake.locked?brake.yaw:turn*dt;
  x=THREE.MathUtils.clamp(x-Math.sin(heading)*speed*dt,-97,97);z=THREE.MathUtils.clamp(z-Math.cos(heading)*speed*dt,-87,58);
  for(const p of islands){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<p.r+3&&d>.001){x=p.x+dx/d*(p.r+3);z=p.z+dz/d*(p.r+3);}}
  if(dt>0&&speed>0&&Math.hypot(x-oldX,z-oldZ)<speed*dt*.08)stopShip();
@@ -248,7 +258,7 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  const roll=(world.height(x+1.6*foreZ,z-1.6*foreX,time)-world.height(x-1.6*foreZ,z+1.6*foreX,time))/3.2;
  ship.position.set(x,world.height(x,z,time),z);
  ship.rotation.set(-pitch*.8,heading,roll*.78,'YXZ');
- ship.userData.update(time,sailSet);
+ ship.userData.update(time,sailSet);anchor.draw(time);
  updateGulls(time);
  light.position.set(x-26,42,z+9);light.target.position.set(x,0,z);
  if(!drag)pan.multiplyScalar(Math.exp(-dt*2));
