@@ -1,3 +1,4 @@
+import {sections} from './personal.js';
 import {makeChart} from './chart.js';
 import * as THREE from './vendor/three.module.js';
 import {createGulls} from './gulls.js';
@@ -47,11 +48,31 @@ function chart(){
 }
 function dock(){const i=nearby();if(i<0)return;speed=0;visit.add(i);save();const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
 function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按 W 扬帆加速，S 减速或倒航。用 A、D 左右转舵，拖动画面查看周围，滚轮可调整远近。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
+function options(){
+ show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
+ const list=page.querySelector('.option-list');
+ for(const section of sections){
+   const item=document.createElement(section.url?'a':'button');
+   item.textContent=section.title;
+   if(section.url)item.href=section.url;
+   else item.onclick=()=>{
+     show('<button class="menu-guide" data-options>返回选项</button><h2></h2><p class="personal-copy"></p>');
+     page.querySelector('h2').textContent=section.title;
+     page.querySelector('.personal-copy').textContent=section.text;
+     page.querySelector('[data-options]').focus();
+   };
+   list.append(item);
+ }
+ list.firstElementChild?.focus();
+}
+byId('options').onclick=options;
 byId('map').onclick=byId('destination').onclick=chart;byId('dock').onclick=dock;byId('guide').onclick=guide;byId('close').onclick=()=>dialog.close();
-page.onclick=e=>{const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;speed=0;pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
+page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;speed=0;pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
-window.addEventListener('keydown',e=>{if(dialog.open){if(e.code==='KeyM')dialog.close();return}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
+window.addEventListener('keydown',e=>{if(e.code==='Escape'){
+ e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
+}if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys.add(b.dataset.key);b.setPointerCapture(e.pointerId)};b.onlostpointercapture=()=>keys.delete(b.dataset.key)}
 const canvas=renderer?.domElement;

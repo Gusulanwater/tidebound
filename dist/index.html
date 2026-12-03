@@ -1,6 +1,10 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#083f46"><link rel="icon" href="data:,"><title>潮汐群岛 · Tidebound</title><link rel="stylesheet" href="./style.css"></head>
 <body><main id="world" aria-label="三桅帆船航行场景"></main><div class="vignette"></div>
-<header><div class="brand"><span class="rose" aria-hidden="true">✥</span><div><b>TIDEBOUND</b><small>潮 汐 群 岛</small></div></div><button id="map" class="brass">⌖　航海图 <kbd>M</kbd></button></header>
+<header><div class="brand"><span class="rose" aria-hidden="true">✥</span><div><b>TIDEBOUND</b><small>潮 汐 群 岛</small></div></div></header>
+<nav class="edge-tabs" aria-label="航行快捷入口">
+<button id="options" aria-label="选项" aria-keyshortcuts="Escape" aria-haspopup="dialog" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>选项 · Esc</span></button>
+<button id="map" aria-label="航海图" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/></svg><span>航海图 · M</span></button>
+</nav>
 <div class="compass" aria-label="船头朝向"><span>▲ N</span><output id="bearing">N · 000°</output></div>
 <span class="south" aria-hidden="true">S ▼</span><section class="hud"><div class="overline"><i></i> CAPTAIN’S LOG</div><h1>船长日志</h1><button id="destination" title="打开航海图选择目的地"><span class="diamond">◇</span><span id="targetName">珊瑚港</span><small id="distance"></small></button><div class="progress"><span id="dots"></span><small id="count">已探访</small></div></section>
 <div id="arrival"><button class="brass" id="dock">靠岸探索 <kbd>E</kbd></button></div>
