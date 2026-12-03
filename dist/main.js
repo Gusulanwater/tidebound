@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.js';
+import {createGulls} from './gulls.js';
 import {makeShip} from './ship.js';
 import {makeWorld} from './world.js';
 
@@ -6,8 +7,14 @@ const byId=id=>document.getElementById(id);
 const dialog=byId('sheet'), page=byId('page'), scene=new THREE.Scene();
 const light=new THREE.DirectionalLight(0xffdaa9,2.35);
 light.position.set(-30,50,-10);
-scene.add(light,new THREE.HemisphereLight(0xfff0cf,0x68a9a3,1.8));
+light.castShadow=true;
+Object.assign(light.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:110});
+light.shadow.mapSize.set(1024,1024);
+light.shadow.normalBias=.045;
+light.shadow.bias=-.0003;
+scene.add(light,light.target,new THREE.HemisphereLight(0xfff0cf,0x75b1b5,1.52));
 const world=makeWorld(THREE,scene), islands=world.islands;
+const updateGulls=createGulls(THREE,scene,islands);
 const ship=makeShip(THREE); scene.add(ship);
 const tales=[
  ['CORAL HARBOR','珊瑚与旧码头','潮水把碎珊瑚留在木桩之间。每天早晨，守港人沿着浅滩走一圈，重新标出昨夜移动的沙脊。','航路笔记','港口外缘的浅色水带是沙洲。沿深青色水面绕行，能看到码头的另一侧。'],
@@ -15,12 +22,12 @@ const tales=[
  ['BEACON CAPE','守灯人的夜班','岬角最先迎来海风。天色一暗，守灯人便合上塔门，让灯光越过礁石，替归船标出最后一段航路。','灯塔日志','从岬角回望，可以把群岛的海岸线连成一张完整的航图。']
 ];
 let renderer;
-try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));byId('world').append(renderer.domElement)}catch{byId('world').style.background='linear-gradient(#99d7df,#459c9b 45%,#09676c)';}
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));byId('world').append(renderer.domElement)}catch{byId('world').style.background='linear-gradient(#99d7df,#459c9b 45%,#09676c)';}
 const camera=new THREE.PerspectiveCamera(25,1,.15,660);
 let saved={};try{saved=JSON.parse(localStorage.getItem('tidebound-v1')||'{}')||{}}catch{}
 let visit=new Set((Array.isArray(saved.visit)?saved.visit:[]).filter(i=>Number.isInteger(i)&&islands[i])), target=islands[saved.target]?Number(saved.target):0;
 const spawn=islands[0];
-let x=spawn.x+13,z=spawn.z+15,heading=.62,speed=0,last=0,time=0,drag=null;
+let x=spawn.x+13,z=spawn.z+15,heading=.12,speed=0,last=0,time=0,drag=null;
 const focus=new THREE.Vector3(x,2,z), desired=new THREE.Vector3(), offset=new THREE.Vector3();
 const pan=new THREE.Vector2();
 let zoom=1,range=68;
@@ -60,14 +67,21 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  x=THREE.MathUtils.clamp(x-Math.sin(heading)*speed*dt,-97,97);z=THREE.MathUtils.clamp(z-Math.cos(heading)*speed*dt,-87,58);
  for(const p of islands){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<p.r+3&&d>.001){x=p.x+dx/d*(p.r+3);z=p.z+dz/d*(p.r+3);speed*=.88}}
  }
- ship.position.set(x,.13*Math.sin(time*1.2),z);ship.rotation.set(.025*Math.sin(time),heading,.038*Math.sin(time*.9),'YXZ');
+ const foreX=Math.sin(heading),foreZ=Math.cos(heading);
+ const pitch=(world.height(x+3*foreX,z+3*foreZ,time)-world.height(x-3*foreX,z-3*foreZ,time))/6;
+ const roll=(world.height(x+1.6*foreZ,z-1.6*foreX,time)-world.height(x-1.6*foreZ,z+1.6*foreX,time))/3.2;
+ ship.position.set(x,world.height(x,z,time),z);
+ ship.rotation.set(-pitch*.8,heading,roll*.78,'YXZ');
+ ship.userData.update(time);
+ updateGulls(time);
+ light.position.set(x-26,42,z+9);light.target.position.set(x,0,z);
  if(!drag)pan.multiplyScalar(Math.exp(-dt*2));
  desired.set(x+pan.x,2,z+pan.y);
  focus.lerp(desired,1-Math.exp(-dt*6));
  range=THREE.MathUtils.damp(range,((camera.aspect<.95?67:56)+Math.abs(speed)*.35)*zoom,5,dt);
  offset.setFromSphericalCoords(range,Math.PI*.31,Math.PI*.25);
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
- world.update(time);renderer?.render(scene,camera);
+ world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
  byId('targetName').textContent=islands[target].name;byId('distance').textContent=Math.round(distance(target))+' 海尺';byId('count').textContent='已探访 '+visit.size+' / 3';byId('dots').textContent=islands.map((_,i)=>visit.has(i)?'◆':'◇').join(' ');byId('arrival').style.display=nearby()>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)

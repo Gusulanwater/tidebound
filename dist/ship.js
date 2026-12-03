@@ -2,7 +2,8 @@
 export function makeShip(THREE) {
   const ship = new THREE.Group();
   ship.name = 'The Sunward';
-  const positions = [], colors = [];
+  const positions = [], colors = [], windWeights = [];
+  let windAt = () => 0;
   const palette = new Map();
   const shade = color => {
     if (!palette.has(color)) palette.set(color, new THREE.Color(color));
@@ -10,6 +11,7 @@ export function makeShip(THREE) {
   };
   function triangle(a, b, c, ink) {
     positions.push(...a, ...b, ...c);
+    windWeights.push(windAt(a),windAt(b),windAt(c));
     const { r, g, b: blue } = shade(ink);
     for (let i = 0; i < 3; i++) colors.push(r, g, blue);
   }
@@ -18,7 +20,7 @@ export function makeShip(THREE) {
     triangle(a,c,d,ink);
   }
   const brown = '#54362b', timber = '#875237', dark = '#382e29', gold = '#d89b49';
-  const teal = '#206463', line = '#564637';
+  const teal = '#187677', line = '#49342e';
   const up = new THREE.Vector3(0,1,0);
   function primitive(geometry, position, rotation, ink) {
     geometry.applyQuaternion(rotation);
@@ -47,19 +49,26 @@ export function makeShip(THREE) {
   }
   // The broad midships section narrows into a raked bow and a squared-off transom.
   const sections = [
-    [-5.35,.045,2.24],[-4.6,.78,1.86],[-3.65,1.38,1.63],[-2,1.70,1.55],
-    [.35,1.79,1.54],[2.2,1.72,1.72],[3.6,1.55,2.08],[4.48,1.36,2.27]
+    [-5.35,.045,2.24],[-4.6,.94,1.93],[-3.65,1.56,1.73],[-2,1.98,1.68],
+    [.35,2.05,1.66],[2.2,1.96,1.79],[3.6,1.72,2.08],[4.48,1.50,2.27]
   ];
   const ring = (s,side,width,height) => [side*s[1]*width,height,s[0]];
   const deckInk=['#ab7046','#aa6b43','#b67b50','#a96e45'];
   for(let i=0;i<sections.length-1;i++){
     const a=sections[i],b=sections[i+1];
     const bands = s => [[.12,-.85],[.58,-.5],[.92,.13],[1,.59],[1.025,.70],[1,.79],[1.01,s[2]-.33],[1.015,s[2]-.20],[1.015,s[2]-.12],[1.01,s[2]]];
-    const stripInk=['#4d3a30','#5d392c','#77482f','#b27b47','#624636','#70452d',teal,gold,'#69412d'];
+    const stripInk=['#443033','#75412d',i%2?'#ae6440':'#a85b34','#f4ad57','#643a2e',i%2?'#894932':'#995035',teal,'#ffbd5e','#63392a'];
     for(const side of [-1,1]){
       for(let j=0;j<stripInk.length;j++){
         const aa=bands(a),bb=bands(b);
         quad(ring(a,side,...aa[j]),ring(b,side,...bb[j]),ring(b,side,...bb[j+1]),ring(a,side,...aa[j+1]),stripInk[j]);
+      }
+      // Tapered brush marks follow each hull plank in perspective.
+      const grain=(t,y)=>[side*(a[1]+(b[1]-a[1])*t)*1.015,y,a[0]+(b[0]-a[0])*t];
+      for (let k=0;k<2;k++) {
+        const v=.90+.17*k;
+        const start=.11+((i+k)%3)*.07;
+        triangle(grain(start,v),grain(.82,v+.015),grain(.35,v+.043),k?'#b97449':'#a55f3c');
       }
       beam(ring(a,side,1.005,a[2]+.18),ring(b,side,1.005,b[2]+.18),.045,.045,gold);
       beam(ring(a,side,1.005,a[2]-.01),ring(a,side,1.005,a[2]+.18),.04,.04,brown);
@@ -70,7 +79,7 @@ export function makeShip(THREE) {
     }
   }
   const stern=sections.at(-1);
-  const sternBands=[[-.7,.45],[.12,1.24],[.72,1.36],[1.27,1.39],[2.12,1.38],[2.27,1.35]];
+  const sternBands=[[-.7,.45],[.12,1.39],[.72,1.50],[1.27,1.52],[2.12,1.51],[2.27,1.50]];
   for(let i=0;i<sternBands.length-1;i++){
     const [y,w]=sternBands[i],[h,v]=sternBands[i+1];
     quad([-w,y,stern[0]],[w,y,stern[0]],[v,h,stern[0]],[-v,h,stern[0]],i===3?teal:brown);
@@ -83,16 +92,38 @@ export function makeShip(THREE) {
     box(x,1.74,4.59,.31,.035,.02,brown);
   }
   for(const y of [1.25,2.10,2.34])box(0,y,4.52,2.83,.105,.18,gold);
-  // Aft deck wheel, capstan and two suspended stern lamps.
-  beam([0,2.20,3.55],[0,2.78,3.55],.085,.07,brown);
+  // The raised captain's house has a curved tiled roof and a generous glazed stern.
+  box(0,2.59,3.98,2.40,.97,1.14,'#235b61');
+  for (const x of [-.82,-.28,.28,.82]) {
+    box(x,2.62,4.57,.48,.71,.13,'#543a35');
+    box(x,2.63,4.65,.36,.55,.05,'#ffcb69');
+    box(x,2.69,4.68,.36,.045,.025,'#99603c');
+    box(x,2.63,4.68,.045,.55,.025,'#99603c');
+  }
+  for(let j=0;j<6;j++) {
+    const xa=-1.52+j*.505, xb=xa+.505;
+    const roof=(x,z)=>[x,3.02+.36*Math.cos(x/1.52*Math.PI/2),z];
+    quad(roof(xa,3.30),roof(xb,3.30),roof(xb,4.82),roof(xa,4.82),['#265c66','#2c7580','#368491'][j%3]);
+    beam(roof(xa,4.83),roof(xb,4.83),.075,.075,'#f1b85f');
+    beam(roof(xa,3.29),roof(xb,3.29),.06,.06,'#c68c4b');
+  }
+  for (const side of [-1,1]) {
+    const x=side*1.22;
+    box(x,2.61,3.98,.07,.63,.68,gold);
+    box(x+side*.046,2.61,3.98,.05,.45,.50,'#ffce6b');
+    box(x+side*.08,2.61,3.98,.04,.46,.055,timber);
+  }
+  // Aft wheel sits immediately in front of the quarterdeck.
+
+  beam([0,1.89,3.08],[0,2.65,3.08],.085,.07,brown);
   for(let j=0;j<10;j++){
     const a=j*Math.PI/5,b=(j+1)*Math.PI/5;
-    const rim=t=>[.32*Math.cos(t),2.77+.32*Math.sin(t),3.57];
+    const rim=t=>[.32*Math.cos(t),2.64+.32*Math.sin(t),3.09];
     beam(rim(a),rim(b),.038,.038,brown);
-    beam([0,2.77,3.57],[.42*Math.cos(a),2.77+.42*Math.sin(a),3.57],.026,.026,gold);
+    beam([0,2.64,3.09],[.42*Math.cos(a),2.64+.42*Math.sin(a),3.09],.026,.026,gold);
   }
   for(const side of [-1,1]){
-    const x=side*1.25;
+    const x=side*1.56;
     beam([x,2.26,4.36],[x,2.93,4.36],.044,.035,dark);
     beam([x,2.85,4.36],[x,2.85,4.66],.04,.03,dark);
     beam([x,2.49,4.63],[x,2.72,4.63],.115,.13,'#ffcb75',5);
@@ -100,45 +131,68 @@ export function makeShip(THREE) {
     beam([x,2.45,4.63],[x,2.49,4.63],.085,.15,dark,5);
     // Port and starboard gun ports.
     for(const z of [-2.7,-1.65,-.55,.55,1.55]){
-      const x=side*(Math.abs(z)>2?1.62:1.76);
+      const x=side*(Math.abs(z)>2?1.84:2.02);
       box(x,1.02,z,.12,.32,.37,'#49382d');
       beam([x,1.04,z],[x+side*.26,1.05,z],.113,.09,'#3c4241');
     }
   }
   const foot=[0,2.02,-4.62],tip=[0,3.55,-6.8];
   beam(foot,tip,.115,.045,timber);
+  // Seahorse figurehead: carved amber body, little curled crest and swept-back fins.
+  function carving(x,y,z,rx,ry,rz,ink) {
+    const g=new THREE.IcosahedronGeometry(1,1);
+    g.scale(rx,ry,rz);
+    primitive(g,[x,y,z],identity,ink);
+  }
+  carving(0,2.03,-5.22,.22,.56,.52,'#de8937');
+  beam([0,2.13,-5.35],[0,2.73,-5.56],.24,.16,'#ffc262');
+  carving(0,2.77,-5.62,.255,.29,.36,'#ffca66');
+  carving(0,2.66,-5.91,.19,.145,.26,'#ffc76b');
+  carving(0,2.40,-5.40,.15,.20,.19,'#ffe7a0');
+  for (const side of [-1,1]) {
+    carving(side*.203,2.85,-5.72,.065,.074,.062,'#312b34');
+    carving(side*.251,2.872,-5.75,.019,.019,.02,'#fff5d8');
+    triangle([side*.08,2.91,-5.60],[side*.31,3.26,-5.29],[side*.21,2.84,-5.34],'#ffde83');
+    triangle([side*.07,2.67,-5.38],[side*.34,2.80,-5.03],[side*.14,2.48,-5.22],'#d98d38');
+  }
   // Canvas is curved by its luff, belly and foot. Each panel is actual double-sided geometry.
   function sail(z,top,width,height,yaw,mark=false){
     const at=(u,v,offset=0)=>{
-      const half=width*.5*(1-.08*v);
+      const half=width*.5*(1+.05*Math.sin(v*Math.PI)-.12*v);
       const x=u*half;
-      const belly=(.07+.43*Math.sin(Math.PI*v))*(1-u*u);
+      const belly=.10+.66*Math.sin(Math.PI*v)*(1-.44*u*u)+.19*(1-u*u);
       const zz=-belly+offset;
       return [x*Math.cos(yaw)+zz*Math.sin(yaw),
-        top-height*v+.19*u*u*v+.07*u,
+        top-height*v+.34*u*u*v+.07*u+.075*Math.cos(u*Math.PI*3)*v,
         z+zz*Math.cos(yaw)-x*Math.sin(yaw)];
     };
-    const inks=['#f4dcab','#ffe9ba','#f4dfb2','#f9e1ae','#ffedc6','#f3ddae'];
+    windAt=p=>Math.min(1,Math.max(0,(top-p[1])/height))*1.3;
+    const cream=['#fff0ca','#ffdfad','#ffe9c3','#fff1d3'];
+    const red=['#a52d38','#bd3d48','#a72b36','#bd3a44'];
+    // The upper sail carries ivory bands; the main course has a crimson centre.
+    const inks=mark ? [cream[0],red[1],red[2],red[3],red[1],red[2],red[0],cream[0]]
+                    : [red[0],red[1],cream[0],cream[1],red[1],red[2],cream[1],cream[2]];
     for(let i=0;i<8;i++){
       const u=i/4-1,next=(i+1)/4-1;
       for(let j=0;j<4;j++){
         const v=j/4,n=(j+1)/4;
-        quad(at(u,v),at(next,v),at(next,n),at(u,n),inks[(i+Math.floor(j/3))%inks.length]);
+        quad(at(u,v),at(next,v),at(next,n),at(u,n),inks[i]);
       }
-      quad(at(u,.89,.008),at(next,.89,.008),at(next,.94,.008),at(u,.94,.008),'#be955e');
-      quad(at(u,.89,-.008),at(next,.89,-.008),at(next,.94,-.008),at(u,.94,-.008),'#be955e');
+      quad(at(u,.89,.008),at(next,.89,.008),at(next,.94,.008),at(u,.94,.008),'#ecb35f');
+      quad(at(u,.89,-.008),at(next,.89,-.008),at(next,.94,-.008),at(u,.94,-.008),'#ecb35f');
     }
     if(mark){
       // An eight-point compass rose is painted on both faces of the mainsail.
-      for(const offset of [-.022,.022]) for(let k=0;k<16;k++){
+      for(const offset of [-.065,.065]) for(let k=0;k<16;k++){
         const point=j=>{
           const angle=j*Math.PI/8;
-          const radius=j%2 ? .105 : (j%4===0 ? .35 : .23);
+          const radius=j%2 ? .17 : (j%4===0 ? .52 : .34);
           return at(Math.sin(angle)*radius,.48-Math.cos(angle)*radius*.73,offset);
         };
-        triangle(at(0,.48,offset),point(k),point(k+1),k%2?'#9f683a':'#b68447');
+        triangle(at(0,.48,offset),point(k),point(k+1),k%2?'#ffd375':'#fff3cf');
       }
     }
+    windAt=()=>0;
     const l=at(-1,0),r=at(1,0);
     beam(l,r,.064,.064,timber);
     for(const u of [-1,1]){
@@ -146,7 +200,7 @@ export function makeShip(THREE) {
       rope(at(u,1),[u*1.43,1.7,z+.82],.014);
     }
   }
-  const masts=[{z:-2.63,h:7.0,w:3.9,yaw:-.16},{z:.05,h:8.35,w:4.9,yaw:-.26},{z:2.30,h:6.2,w:3.25,yaw:-.36}];
+  const masts=[{z:-2.63,h:7.0,w:4.25,yaw:-.16},{z:.05,h:8.35,w:5.20,yaw:-.26},{z:2.30,h:6.2,w:3.55,yaw:-.36}];
   for(const [i,m] of masts.entries()){
     const {z,h,w,yaw}=m;
     beam([0,1.5,z],[0,h+.72,z],.125,.045,timber);
@@ -165,7 +219,9 @@ export function makeShip(THREE) {
     sail(z-.08,h-.55,w*.72,i===1?1.46:1.31,yaw+.04);
     // Swallowtail pennants stream out on a consistent wind.
     const a=[0,h+.68,z],b=[0,h+.13,z],c=[.42,h+.63,z+.62],d=[.42,h+.22,z+.62],e=[.78,h+.61,z+1.32],f=[.78,h+.28,z+1.31],notch=[.55,h+.43,z+.83];
-    quad(a,b,d,c,'#aa4638');triangle(c,d,notch,'#b64f3c');triangle(c,notch,e,'#a34135');triangle(d,f,notch,'#a34135');
+    windAt=p=>2.7*(p[2]-z);
+    quad(a,b,d,c,'#114e58');triangle(c,d,notch,'#176777');triangle(c,notch,e,'#176777');triangle(d,f,notch,'#176777');
+    windAt=()=>0;
   }
   rope(tip,[0,7.37,-2.63],.025);
   rope([0,7.37,-2.63],[0,8.69,.05],.022);
@@ -176,9 +232,22 @@ export function makeShip(THREE) {
   const geom=new THREE.BufferGeometry();
   geom.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geom.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geom.setAttribute('sailWind',new THREE.Float32BufferAttribute(windWeights,1));
   geom.computeVertexNormals();
   geom.computeBoundingSphere();
   const mesh=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide,flatShading:true}));
+  const tideTime={value:0};
+  mesh.material.onBeforeCompile = shader => {
+    shader.uniforms.tideTime=tideTime;
+    shader.vertexShader='uniform float tideTime; attribute float sailWind;\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float breeze = tideTime * 2.8 + position.x * 1.9 + position.y * 1.2;
+      transformed.z += sailWind * (0.07 * sin(breeze) + 0.026 * sin(breeze * 1.83));
+      transformed.y += sailWind * 0.022 * cos(breeze);
+    `);
+  };
+  ship.userData.update = seconds => { tideTime.value=seconds; };
   mesh.castShadow=true;
   mesh.receiveShadow=true;
   ship.add(mesh);
