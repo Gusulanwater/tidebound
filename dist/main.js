@@ -1,3 +1,4 @@
+import {createIslandLettering} from './island-lettering.js';
 import {sections,sectionForIsland} from './personal.js';
 import {makeChart} from './chart.js';
 import * as THREE from './vendor/three.module.js';
@@ -41,6 +42,7 @@ function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,v
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
 function show(html){page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
+const updateLettering=createIslandLettering(islands,byId('island-labels'));
 const mountChart=makeChart(world.land,islands);
 function chart(){
  show('<div class="eyebrow">TIDEBOUND ARCHIPELAGO</div><h2>群岛航海图</h2><div class="atlas" aria-label="北朝上的群岛航海图"><span class="map-n">▲ N</span><span class="map-s">S</span><span class="map-w">W</span><span class="map-e">E</span></div><p class="chart-key"><span>▲ 当前船位与航向</span><span>点击岛名抵达锚地</span></p>');
@@ -127,6 +129,7 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
  byId('targetName').textContent=islands[target].name;byId('distance').textContent=Math.round(distance(target))+' 海尺';byId('count').textContent='已探访 '+visit.size+' / '+islands.length;byId('dots').textContent=islands.map((_,i)=>visit.has(i)?'◆':'◇').join(' ');const near=nearby();
+ updateLettering(camera,x,z,near,dialog.open||!renderer);
  const dockText=near>=0?(sectionForIsland(islands[near].name)?.title||'靠岸探索'):'靠岸探索';
  if(byId('dockLabel').textContent!==dockText)byId('dockLabel').textContent=dockText;
  byId('arrival').style.display=near>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)
