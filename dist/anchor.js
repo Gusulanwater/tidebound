@@ -79,5 +79,5 @@ export function makeAnchor(T,ship,splash,height,status){
     const text=state==='raising'?'升锚 '+Math.floor((1-depth)*100)+'%':state==='down'?'已抛锚 · 长按空格升锚':state==='dropping'?'抛锚':'';
     if(status.textContent!==text)status.textContent=text;
   }
-  return {press,release,reset,step,draw};
+  return {press,release,reset,step,draw,locked:()=>state!=='up'};
 }

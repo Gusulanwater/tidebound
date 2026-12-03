@@ -35,6 +35,7 @@ export function makeBroadside(T,scene,ship,world={}){
  preview.visible=false;preview.frustumCulled=false;scene.add(preview);
  const ballGeo=new T.IcosahedronGeometry(radius,1);
  const ballMaterial=new T.MeshStandardMaterial({color:0x242830,metalness:.35,roughness:.38});
+ const starMaterial=new T.MeshStandardMaterial({color:0xffcf67,emissive:0x965625});
  const stamp=new T.Matrix4(),p=new T.Vector3();
  let side=0,down=false,pointer=false,paths=[];
  function locate(e,canvas){
@@ -60,13 +61,14 @@ export function makeBroadside(T,scene,ship,world={}){
    if(!down)return;
    updateAim(camera);
    if(side&&paths.length===4){
+     const star=api.loadAmmo?.();
      sound.salvo();
      for(const path of paths){
-       const ball=new T.Mesh(ballGeo,ballMaterial);ball.name='Cannonball';ball.castShadow=true;
+       const ball=new T.Mesh(ballGeo,star?starMaterial:ballMaterial);ball.name='Cannonball';ball.castShadow=true;
        scene.add(ball);ball.position.copy(path.start);
        const direction=path.gun.muzzle.getWorldDirection(new T.Vector3());
        fx.muzzle(path.start,direction);path.gun.recoilAge=0;
-       salvos.push({id:++shotId,damage,ball,path,age:0});
+       salvos.push({id:++shotId,damage:star?damage*2:damage,ball,path,age:0});
      }
      ship.dispatchEvent({type:'broadside-fired',side});
    }
@@ -118,5 +120,6 @@ export function makeBroadside(T,scene,ship,world={}){
      scene.remove(shot.ball);salvos.splice(i,1);
    }
  }
- return {splash:fx.splash,registerTarget:targets.register,locate,cancel,release,tick,press(){sound.arm();down=true},leave(){if(!down)cancel()}};
+ const api={splash:fx.splash,registerTarget:targets.register,locate,cancel,release,tick,press(){sound.arm();down=true},leave(){if(!down)cancel()}};
+ return api;
 }

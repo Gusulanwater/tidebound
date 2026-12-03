@@ -1,3 +1,4 @@
+import {createSalvage} from './salvage.js';
 import {makeAnchor} from './anchor.js';
 import {liveries} from './liveries.js';
 import {makeBroadside} from './broadside.js';
@@ -40,7 +41,9 @@ const tales=[
  ['BEACON CAPE','守灯人的夜班','岬角最先迎来海风。天色一暗，守灯人便合上塔门，让灯光越过礁石，替归船标出最后一段航路。','灯塔日志','从岬角回望，可以把群岛的海岸线连成一张完整的航图。'],
  ['CINDER ISLE','尚有余温的山口','一道橙红的熔岩从豁开的山口蜿蜒下来。鞋底踩过黑色浮石时，能听见轻轻的碎裂声。','船匠的记号','从珊瑚港向西南航行，先看见暗紫色山脊，再看见岩壁上的火线。'],
  ['WHALEBONE SHOAL','白骨拱廊','一列鲸肋从沙中探出，像一艘倒扣的船。退潮后，肋骨之间就成了一条遮阳的小路。','拾潮笔记','灯塔岬以西的南部浅滩藏着一只旧木箱，铜边已被海风磨亮。'],
- ['ASTROLABE CAY','守星人的铜镜','青铜镜筒探出蓝绿色的圆顶。天文学家曾从这里测量星高，把偏航的船带回群岛。','观星手记','从沉船湾驶向西北，绕过北部浅礁，就能看见山顶望远镜的金色边缘。']
+ ['ASTROLABE CAY','守星人的铜镜','青铜镜筒探出蓝绿色的圆顶。天文学家曾从这里测量星高，把偏航的船带回群岛。','观星手记','从沉船湾驶向西北，绕过北部浅礁，就能看见山顶望远镜的金色边缘。'],
+ ['PIPER SHOAL','风里的帆翼','磨坊用退役商船的帆布做翼。风经过礁沟时，这些布翼就像一支展开的船队。','船长笔记','珊瑚港往西北航行，西北浅洲上的四翼磨坊就是风笛洲。'],
+ ['SALTGLASS ISLE','盐光','淡青色的晶簇从礁石上长出来。旧日盐工把最亮的一支留给从沉船湾归来的船员认路。','航路笔记','从灯塔岬沿东北航线驶过浅滩，盐晶岛在东部海湾等你。']
 ];
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));byId('world').append(renderer.domElement)}catch{byId('world').style.background='linear-gradient(#99d7df,#459c9b 45%,#09676c)';}
@@ -60,7 +63,13 @@ const focus=new THREE.Vector3(x,2,z), desired=new THREE.Vector3(), offset=new TH
 const pan=new THREE.Vector2();
 let zoom=1,range=innerWidth/innerHeight<.95?67:56;
 const keys=new Set();
-function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit],fired:[...fired],earned:[...earned],equipped:equipped.id}))}catch{}}
+const stock=Object.fromEntries(['木料','帆布','星砂弹'].map(k=>[k,Number.isSafeInteger(saved.stock?.[k])&&saved.stock[k]>=0?saved.stock[k]:0]));
+const salvage=createSalvage(THREE,scene,ship,world,name=>{
+ const item=Object.keys(stock)[Math.floor(Math.random()*3)],count=item==='星砂弹'?4:1+Math.floor(Math.random()*4);
+ stock[item]+=count;save();notify(name+'已上船 · '+item+' +'+count);
+});
+broadside.loadAmmo=()=>{if(stock['星砂弹']<4)return false;stock['星砂弹']-=4;save();return true};
+function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit],fired:[...fired],earned:[...earned],equipped:equipped.id,stock}))}catch{}}
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
 function show(html){anchor.release();broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
@@ -75,8 +84,10 @@ function award(id){
  if(earned.has(id))return;
  earned.add(id);
  const skin=liveries.find(s=>s.id===id);
- const notice=byId('reward-notice');
- notice.textContent='成就 · '+skin.achievement+'　已解锁「'+skin.name+'」';
+ notify('成就 · '+skin.achievement+'　已解锁「'+skin.name+'」');
+}
+function notify(text){
+ const notice=byId('reward-notice');notice.textContent=text;
  notice.hidden=false;clearTimeout(noticeTimer);
  noticeTimer=setTimeout(()=>notice.hidden=true,3600);
 }
@@ -165,7 +176,7 @@ function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div>
  addPageBar(islands[i].name+' · 岛屿日志',i,islands,islandLog);
  const heading=page.querySelector('h2');heading.tabIndex=-1;heading.focus();
 }
-function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格，锚链在半秒内放尽；转舵中抛锚可急转。再次按住空格三秒升锚，提前松开会重新落锚。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
+function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格，锚链在半秒内放尽；转舵中抛锚可急转。再次按住空格三秒升锚，提前松开会重新落锚。</p><p>指针精准指在漂流木箱或木桶上，左键发射钩枪。每舷从正前方向外转 120°，钩索最长 50 米；收回的物资可在选项里查看。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
 function options(){
  show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
  const list=page.querySelector('.option-list');
@@ -177,18 +188,20 @@ function options(){
  }
  const achievements=document.createElement('button');achievements.textContent='航海成就';
  achievements.onclick=()=>collection();list.append(achievements);
- list.firstElementChild?.focus();
+ const cargo=document.createElement('button');cargo.textContent='船舱物资';
+ cargo.onclick=()=>{show('<h2>船舱物资</h2>'+Object.entries(stock).map(([k,v])=>'<p>'+k+'　× '+v+'</p>').join('')+'<p>星砂弹满四枚时，下次齐射自动装填。</p><button class="menu-guide" data-options>返回选项</button>')};
+ list.append(cargo);list.firstElementChild?.focus();
 }
 byId('options').onclick=options;
 byId('map').onclick=chart;byId('close').onclick=()=>dialog.close();
-page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;anchor.reset();stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
+page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;salvage.cancel();anchor.reset();stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 window.addEventListener('keydown',e=>{if(e.code==='Escape'){
  e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
 }if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(e.code==='Space'&&!(e.target instanceof HTMLElement&&e.target.closest('button,a,input'))){
  e.preventDefault();if(!e.repeat)anchor.press(performance.now(),speed,steering());return;
-}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code);if(!e.repeat)setSailCommand(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
+}if(drive.includes(e.code)){e.preventDefault();if(!e.repeat&&anchor.locked()&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))notify('请先升锚！');keys.add(e.code);if(!e.repeat)setSailCommand(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')anchor.release()});
 function interruptControls(){keys.clear();anchor.release()}
 window.addEventListener('blur',interruptControls);
@@ -196,7 +209,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptCo
 function steering(){return Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||keys.has('ArrowRight'))}
 const canvas=renderer?.domElement;
 if(canvas){
- let active=null,touchStart=null;
+ let active=null,touchStart=null,hookGesture=false;
  function endTouch(){
    if(!touchStart)return;
    touchStart=null;
@@ -206,16 +219,25 @@ if(canvas){
  canvas.onpointerdown=e=>{
    if(active!==null)return;
    active=e.pointerId;canvas.setPointerCapture(active);
+   if(e.button===0){
+     const target=salvage.pick(e,canvas,camera);
+     if(target){hookGesture=true;broadside.cancel();const msg=salvage.cast(target);if(msg)notify(msg);return}
+   }
    if(e.pointerType==='touch'){touchStart={x:e.clientX,y:e.clientY};return}
    if(e.button===0){broadside.locate(e,canvas);broadside.press()}
    else drag={x:e.clientX,y:e.clientY};
  };
  canvas.onpointermove=e=>{
    if(active!==null&&e.pointerId!==active)return;
+   if(hookGesture)return;
+   if(e.pointerType!=='touch'&&active===null)canvas.style.cursor=salvage.pick(e,canvas,camera)?'crosshair':'';
    if(touchStart){
      const dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;
      for(const [code,on] of [['KeyA',dx<-12],['KeyD',dx>12],['KeyW',dy<-12],['KeyS',dy>12]]){
-       if(on){keys.add(code);setSailCommand(code)}else keys.delete(code);
+       if(on){
+         if(!keys.has(code)&&anchor.locked()&&(code==='KeyA'||code==='KeyD'))notify('请先升锚！');
+         keys.add(code);setSailCommand(code)
+       }else keys.delete(code);
      }
      return;
    }
@@ -226,11 +248,12 @@ if(canvas){
  };
  canvas.onpointerup=e=>{
    if(active!==e.pointerId)return;
+   if(hookGesture){hookGesture=false;active=null;return}
    if(touchStart){endTouch();active=null;return}
    if(!drag&&!dialog.open){broadside.locate(e,canvas);broadside.release(camera)}
    active=null;drag=null;
  };
- canvas.onlostpointercapture=()=>{endTouch();if(active!==null)broadside.cancel();active=null;drag=null};
+ canvas.onlostpointercapture=()=>{hookGesture=false;endTouch();if(active!==null)broadside.cancel();active=null;drag=null};
  canvas.onpointerleave=()=>broadside.leave();
  window.addEventListener('blur',()=>broadside.cancel());
  canvas.onwheel=e=>{e.preventDefault();zoom=THREE.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.08,.72,1.4)};
@@ -294,7 +317,7 @@ function tick(now){
  offset.y+=24*zoom*THREE.MathUtils.smoothstep(speed/maxSailingSpeed,0,1);
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
  camera.updateMatrixWorld();broadside.tick(camera,time,dt);
- world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
+ salvage.tick(time,dialog.open?0:dt);world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
  const near=nearby();

@@ -7,7 +7,9 @@ export function makeWorld(THREE, scene) {
     { x: 55, z: 20, r: 8.2, name: '灯塔岬' },
     { x: -71, z: 10, r: 9.2, name: '余烬岛', facility: '皮肤仓库' },
     { x: -4, z: 39, r: 9, name: '鲸骨滩' },
-    { x: 4, z: -77, r: 8, name: '星盘屿' }
+    { x: 4, z: -77, r: 8, name: '星盘屿' },
+    { x:-74,z:-66,r:8.3,name:'风笛洲' },
+    { x:79,z:-15,r:8.6,name:'盐晶岛' }
   ];
   let seed = 72683;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -333,6 +335,23 @@ export function makeWorld(THREE, scene) {
     }
     if(k===4)whaleBones(x,z);
     if(k===5)starDome(x,z);
+    if(k===6){
+      ringPole([x,1,z],[x,6,z],1.75,.96,'#b97c51',9);
+      ringPole([x,6,z],[x,7.45,z],1.62,.10,'#678f82',8);
+      for(let j=0;j<4;j++){
+        const a=j*Math.PI/2+.34;
+        const blade=(r,w)=>[x+Math.cos(a)*r-Math.sin(a)*w,5.3+Math.sin(a)*r+Math.cos(a)*w,z+1.32];
+        quad(blade(.38,0),blade(3.5,0),blade(3.3,.86),blade(1,.62),'#fff0c9');
+        ringPole(blade(0,0),blade(3.66,0),.09,.06,'#6d4b35',7);
+      }
+    }
+    if(k===7){
+      for(const [dx,dz,h,r] of [[0,0,6,1.4],[-1.9,-.8,3.7,.92],[2,.3,4.5,1],[-3,2,2.4,.69],[3,2,2.1,.62]]){
+        const low=[x+dx,1.1,z+dz],high=[x+dx*1.17,h,z+dz*1.15];
+        ringPole(low,high,r*.78,r,'#77c9ce',6);
+        ringPole(high,[high[0]+dx*.22,h+1.6,high[2]],r,.03,'#d0f1dc',6);
+      }
+    }
     const grove=k===3?[]:k===4?[[-5,-3,4.4]]:k===0?[[-4,-2.0,8.8],[-2.4,-3.7,7],[4.2,-2.6,6.4]]:k===1?[[-4.6,-3.0,6.2],[-5.2,-1.1,4.2]]:[[-4,-1,6.7],[-4.1,.84,4.9]];
     grove.forEach(([dx,dz,h])=>palm(x+dx,1.17,z+dz,h,range(0,tau)));
     const patches=k===0?[[-4.4,.40],[4.6,-1.5],[4.1,1.5]]:k===1?[[-4.7,.1],[4.8,-2.4]]:[[-4,-.6],[.5,-4.2],[-2.8,2.45]];
