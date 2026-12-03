@@ -1,5 +1,12 @@
-// Arcade broadside. Preview dots and shot sprites sample the very same world-space curve.
-export function makeBroadside(T,scene,ship){
+import {cannonEffects,cannonAudio} from './cannon-effects.js';
+import {createShotTargets} from './shot-targets.js';
+// Solid cannonballs follow the preview curve until their first impact.
+export function makeBroadside(T,scene,ship,world={}){
+ const height=world.height??(()=>0);
+ const fx=cannonEffects(T,scene),sound=cannonAudio(),targets=createShotTargets(T);
+ const radius=.31,damage=25;
+ const terrainRay=new T.Raycaster(),step=new T.Vector3(),next=new T.Vector3();
+ let shotId=0;
  const guns=[], salvos=[], aim=new T.Vector2(), hit=new T.Vector3(), ray=new T.Raycaster();
  const water=new T.Plane(new T.Vector3(0,1,0),0);
  const iron=new T.MeshStandardMaterial({color:0x242930,roughness:.66,metalness:.32});
@@ -20,14 +27,14 @@ export function makeBroadside(T,scene,ship){
    tube(.235,.31,1.36,iron,.32);tube(.29,.29,.14,rim,.95);tube(.19,.19,.015,bore,1.027);
    const band=trim.clone();tube(.30,.30,.10,band,.03);
    const muzzle=new T.Object3D();muzzle.position.z=1.04;barrel.add(muzzle);
-   guns.push({side,muzzle,band,barrel});
+   guns.push({side,muzzle,band,barrel,recoilAge:Infinity});
  }
  const dotMat=new T.MeshBasicMaterial({color:0xffeab0,transparent:true,depthWrite:false});
  const dotGeo=new T.SphereGeometry(.085,6,4),dotCount=22;
  const preview=new T.InstancedMesh(dotGeo,dotMat,4*dotCount);
  preview.visible=false;preview.frustumCulled=false;scene.add(preview);
- const ballGeo=new T.IcosahedronGeometry(.24,1),ringGeo=new T.RingGeometry(.82,1,20);
- const spray=new T.MeshBasicMaterial({color:0xc7fff1,side:T.DoubleSide,transparent:true,opacity:.8,depthWrite:false});
+ const ballGeo=new T.IcosahedronGeometry(radius,1);
+ const ballMaterial=new T.MeshStandardMaterial({color:0x242830,metalness:.35,roughness:.38});
  const stamp=new T.Matrix4(),p=new T.Vector3();
  let side=0,down=false,pointer=false,paths=[];
  function locate(e,canvas){
@@ -46,21 +53,33 @@ export function makeBroadside(T,scene,ship){
      const reach=T.MathUtils.clamp(Math.abs(local.x),7,23);
      const end=ship.localToWorld(new T.Vector3(side*reach,0,T.MathUtils.clamp(local.z,-7,7)+g.muzzle.parent.parent.position.z*.6));
      end.y=.12;
-     return {start,end,lift:2.5+reach*.18};
+     return {gun:g,start,end,lift:2.5+reach*.18};
    });
  }
  function release(camera){
    if(!down)return;
    updateAim(camera);
-   if(side&&paths.length===4)for(const path of paths){
-     const ball=new T.Mesh(ballGeo,iron);scene.add(ball);ball.position.copy(path.start);
-     salvos.push({ball,path,age:0,ring:null});
+   if(side&&paths.length===4){
+     sound.salvo();
+     for(const path of paths){
+       const ball=new T.Mesh(ballGeo,ballMaterial);ball.name='Cannonball';ball.castShadow=true;
+       scene.add(ball);ball.position.copy(path.start);
+       const direction=path.gun.muzzle.getWorldDirection(new T.Vector3());
+       fx.muzzle(path.start,direction);path.gun.recoilAge=0;
+       salvos.push({id:++shotId,damage,ball,path,age:0});
+     }
    }
    down=false;paths=[];preview.visible=false;
  }
  function tick(camera,t,dt){
    updateAim(camera);
-   for(const g of guns)g.band.emissive.setHex(g.side===side?0x825226:0);
+   for(const g of guns){
+     g.band.emissive.setHex(g.side===side?0x825226:0);
+     g.recoilAge+=dt;
+     const kick=g.recoilAge<.055?g.recoilAge/.055:Math.max(0,1-(g.recoilAge-.055)/.34)**2;
+     g.barrel.position.z=-.48*kick;
+   }
+   fx.tick(dt,t,height);
    preview.visible=down&&side!==0&&paths.length===4;
    if(preview.visible){
      dotMat.opacity=.55+.43*(.5+.5*Math.sin(t*9));
@@ -70,15 +89,33 @@ export function makeBroadside(T,scene,ship){
      preview.instanceMatrix.needsUpdate=true;
    }
    for(let i=salvos.length-1;i>=0;i--){
-     const shot=salvos[i];shot.age+=dt;const u=shot.age/.95;
-     if(u<1){sample(shot.path,u,shot.ball.position);continue}
-     if(!shot.ring){
-       scene.remove(shot.ball);shot.ring=new T.Mesh(ringGeo,spray);scene.add(shot.ring);
-       shot.ring.position.copy(shot.path.end);shot.ring.position.y=.36;shot.ring.rotation.x=-Math.PI/2;
+     const shot=salvos[i],from=shot.ball.position;shot.age+=dt;
+     sample(shot.path,shot.age/.95,next);
+     const contact=targets.sweep(from,next,radius);
+     let fraction=contact?.fraction??Infinity,kind='target';
+     // Compare water, scenery and target contacts along the same frame segment.
+     const before=from.y-radius-height(from.x,from.z,t-dt),after=next.y-radius-height(next.x,next.z,t);
+     if(after<=0){
+       const waterAt=before<=0?0:before/(before-after);
+       if(waterAt<fraction){fraction=waterAt;kind='water'}
      }
-     shot.ring.scale.setScalar(.22+(u-1)*2.4);
-     if(u>1.55){scene.remove(shot.ring);salvos.splice(i,1)}
+     if(world.land&&world.islands.some(p=>Math.hypot(next.x-p.x,next.z-p.z)<p.r+4)){
+       step.subVectors(next,from);const length=step.length();
+       if(length>0){
+         terrainRay.set(from,step.multiplyScalar(1/length));terrainRay.far=length+radius;
+         const first=terrainRay.intersectObject(world.land,false)[0];
+         if(first){const landAt=Math.max(0,(first.distance-radius)/length);if(landAt<fraction){fraction=landAt;kind='land'}}
+       }
+     }
+     if(fraction===Infinity){from.copy(next);continue}
+     from.lerp(next,fraction);
+     if(kind==='water'){from.y=height(from.x,from.z,t);fx.splash(from)}
+     else{
+       fx.impact(from);
+       if(kind==='target')targets.damage(contact.target,shot,from);
+     }
+     scene.remove(shot.ball);salvos.splice(i,1);
    }
  }
- return {locate,cancel,release,tick,press(){down=true},leave(){if(!down)cancel()}};
+ return {registerTarget:targets.register,locate,cancel,release,tick,press(){sound.arm();down=true},leave(){if(!down)cancel()}};
 }

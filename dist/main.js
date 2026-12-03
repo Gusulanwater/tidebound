@@ -20,7 +20,7 @@ scene.add(light,light.target,new THREE.HemisphereLight(0xfff0cf,0x75b1b5,1.52));
 const world=makeWorld(THREE,scene), islands=world.islands;
 const updateGulls=createGulls(THREE,scene,islands);
 const ship=makeShip(THREE); scene.add(ship);
-const broadside=makeBroadside(THREE,scene,ship);
+const broadside=makeBroadside(THREE,scene,ship,world);
 let sailSet=.66;
 const tales=[
  ['CORAL HARBOR','珊瑚与旧码头','潮水把碎珊瑚留在木桩之间。每天早晨，守港人沿着浅滩走一圈，重新标出昨夜移动的沙脊。','航路笔记','港口外缘的浅色水带是沙洲。沿深青色水面绕行，能看到码头的另一侧。'],
