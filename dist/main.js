@@ -45,7 +45,7 @@ function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,v
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
 function show(html){broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
-const updateLettering=createIslandLettering(islands,byId('island-labels'));
+const updateLettering=createIslandLettering(islands,byId('island-labels'),dock);
 const mountChart=makeChart(world.land,islands);
 function chart(){
  show('<div class="eyebrow">TIDEBOUND ARCHIPELAGO</div><h2>群岛航海图</h2><div class="atlas" aria-label="北朝上的群岛航海图"><span class="map-n">▲ N</span><span class="map-s">S</span><span class="map-w">W</span><span class="map-e">E</span></div><p class="chart-key"><span>▲ 当前船位与航向</span><span>点击岛名抵达锚地</span></p>');
@@ -87,7 +87,7 @@ function options(){
  list.firstElementChild?.focus();
 }
 byId('options').onclick=options;
-byId('map').onclick=chart;byId('dock').onclick=dock;byId('guide').onclick=guide;byId('close').onclick=()=>dialog.close();
+byId('map').onclick=chart;byId('close').onclick=()=>dialog.close();
 page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;speed=0;pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -95,19 +95,31 @@ window.addEventListener('keydown',e=>{if(e.code==='Escape'){
  e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
 }if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
-for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys.add(b.dataset.key);b.setPointerCapture(e.pointerId)};b.onlostpointercapture=()=>keys.delete(b.dataset.key)}
 const canvas=renderer?.domElement;
 if(canvas){
- let active=null;
+ let active=null,touchStart=null;
+ function endTouch(){
+   if(!touchStart)return;
+   touchStart=null;
+   for(const code of ['KeyA','KeyD','KeyW','KeyS'])keys.delete(code);
+ }
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
    if(active!==null)return;
    active=e.pointerId;canvas.setPointerCapture(active);
-   if(e.button===0&&e.pointerType!=='touch'){broadside.locate(e,canvas);broadside.press()}
+   if(e.pointerType==='touch'){touchStart={x:e.clientX,y:e.clientY};return}
+   if(e.button===0){broadside.locate(e,canvas);broadside.press()}
    else drag={x:e.clientX,y:e.clientY};
  };
  canvas.onpointermove=e=>{
    if(active!==null&&e.pointerId!==active)return;
+   if(touchStart){
+     const dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;
+     for(const [code,on] of [['KeyA',dx<-12],['KeyD',dx>12],['KeyW',dy<-12],['KeyS',dy>12]]){
+       if(on)keys.add(code);else keys.delete(code);
+     }
+     return;
+   }
    if(!drag){if(e.pointerType!=='touch')broadside.locate(e,canvas);return}
    const dx=(e.clientX-drag.x)*.06,dy=(e.clientY-drag.y)*.08;
    pan.x=THREE.MathUtils.clamp(pan.x-dx,-13,13);pan.y=THREE.MathUtils.clamp(pan.y-dy,-13,13);
@@ -115,15 +127,40 @@ if(canvas){
  };
  canvas.onpointerup=e=>{
    if(active!==e.pointerId)return;
+   if(touchStart){endTouch();active=null;return}
    if(!drag&&!dialog.open){broadside.locate(e,canvas);broadside.release(camera)}
    active=null;drag=null;
  };
- canvas.onlostpointercapture=()=>{if(active!==null)broadside.cancel();active=null;drag=null};
+ canvas.onlostpointercapture=()=>{endTouch();if(active!==null)broadside.cancel();active=null;drag=null};
  canvas.onpointerleave=()=>broadside.leave();
  window.addEventListener('blur',()=>broadside.cancel());
  canvas.onwheel=e=>{e.preventDefault();zoom=THREE.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.08,.72,1.4)};
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer?.setSize(innerWidth,innerHeight)}resize();window.addEventListener('resize',resize);
+let introStarted=false;
+function startIntro(){
+ introStarted=true;
+ const sceneView=byId('seascape'),hint=byId('first-sail');
+ async function reveal(){
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     const iris=sceneView.animate([{clipPath:'circle(34px at 50% 50%)'},{clipPath:'circle(145vmax at 50% 50%)'}],
+       {duration:1500,easing:'cubic-bezier(.58,0,.3,1)',fill:'both'});
+     await iris.finished;sceneView.style.clipPath='none';iris.cancel();
+   }else sceneView.style.clipPath='none';
+   hint.hidden=false;
+   const inputs=new AbortController();
+   const dismiss=()=>{
+     inputs.abort();
+     hint.classList.add('departing');
+     setTimeout(()=>hint.remove(),2000);
+   };
+   const listener={capture:true,signal:inputs.signal};
+   window.addEventListener('keydown',e=>{if(drive.includes(e.code)||['KeyE','KeyM','Escape','Enter','Space'].includes(e.code))dismiss()},listener);
+   window.addEventListener('pointerdown',dismiss,listener);
+   window.addEventListener('wheel',dismiss,listener);
+ }
+ reveal();
+}
 function tick(now){
  const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
  let turn=0;
@@ -155,8 +192,7 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
  const near=nearby();
  updateLettering(camera,x,z,near,dialog.open||!renderer);
- const dockText=near>=0?(sectionForIsland(islands[near].name)?.title||'靠岸探索'):'靠岸探索';
- if(byId('dockLabel').textContent!==dockText)byId('dockLabel').textContent=dockText;
- byId('arrival').style.display=near>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)
+ if(!introStarted)startIntro();
+ requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);if(!renderer)chart();

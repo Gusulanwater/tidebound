@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#083f46"><link rel="icon" href="data:,"><title>潮汐群岛 · Tidebound</title><link rel="stylesheet" href="./style.css"></head>
-<body><main id="world" aria-label="三桅帆船航行场景"></main><div class="vignette"></div><div id="island-labels" aria-hidden="true"></div>
+<body><div id="seascape"><main id="world" aria-label="三桅帆船航行场景"></main><div class="vignette"></div><div id="island-labels"></div>
 <header><div class="brand"><span class="rose" aria-hidden="true">✥</span><div><b>TIDEBOUND</b><small>潮 汐 群 岛</small></div></div></header>
 <nav class="edge-tabs" aria-label="航行快捷入口">
 <button id="options" aria-label="选项" aria-keyshortcuts="Escape" aria-haspopup="dialog" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>选项 · Esc</span></button>
@@ -7,8 +7,10 @@
 </nav>
 <div class="compass" aria-label="船头朝向"><span>▲ N</span><output id="bearing">N · 000°</output></div>
 <span class="south" aria-hidden="true">S ▼</span>
-<div id="arrival"><button class="brass" id="dock"><span id="dockLabel">靠岸探索</span> <kbd>E</kbd></button></div>
-<footer><button id="guide" class="round" aria-label="航行指南">?</button></footer>
-<div id="touch"><button data-key="KeyA" aria-label="左转">◀</button><button data-key="KeyW">扬帆</button><button data-key="KeyS">收帆</button><button data-key="KeyD" aria-label="右转">▶</button></div>
+</div>
+<aside id="first-sail" aria-label="航行操作提示" hidden>
+<span class="desktop-hint"><kbd>W</kbd><kbd>S</kbd> 操帆　<kbd>A</kbd><kbd>D</kbd> 掌舵　<kbd>E</kbd> 靠岸</span>
+<span class="touch-hint">上下滑动操帆，左右滑动掌舵，轻点岛名靠岸</span>
+</aside>
 <dialog id="sheet"><article><button id="close" class="round close" aria-label="关闭">×</button><div id="page"></div></article></dialog>
 <script type="module" src="./main.js"></script></body></html>
