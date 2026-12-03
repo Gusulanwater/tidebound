@@ -118,10 +118,10 @@ export function makeShip(THREE) {
     box(x+side*.08,2.61,3.98,.04,.46,.055,timber);
   }
   // Fixed pedestal between the mainmast and mizzen; the wheel turns on its own axle.
-  const helmZ=1.22;
+  const helmZ=.56, axleHeight=2.87;
   box(.26,1.76,helmZ,.55,.18,.55,brown);
-  beam([.26,1.78,helmZ],[.26,2.64,helmZ],.18,.13,timber);
-  beam([.26,2.61,helmZ],[.26,2.61,helmZ+.23],.115,.115,gold);
+  beam([.26,1.78,helmZ],[.26,axleHeight+.03,helmZ],.18,.13,timber);
+  beam([.26,axleHeight,helmZ],[.26,axleHeight,helmZ+.23],.115,.115,gold);
   for(const side of [-1,1]){
     const x=side*1.56;
     beam([x,2.26,4.36],[x,2.93,4.36],.044,.035,dark);
@@ -255,7 +255,8 @@ export function makeShip(THREE) {
   };
   const wheel=new THREE.Group();
   wheel.name='Helm wheel';
-  wheel.position.set(.26,2.61,helmZ+.24);
+  wheel.position.set(.26,axleHeight,helmZ+.24);
+  wheel.scale.setScalar(1.32);
   const oak=new THREE.MeshStandardMaterial({color:0x955336,flatShading:true});
   const bronze=new THREE.MeshStandardMaterial({color:0xe3af60,metalness:.32,roughness:.52});
   const ivory=new THREE.MeshStandardMaterial({color:0xffebbe});
