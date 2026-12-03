@@ -30,7 +30,7 @@ export function createSea(THREE, scene, islands) {
         gl_Position=projectionMatrix*viewMatrix*vec4(surface,1.);
       }`,
     fragmentShader:`
-      varying vec3 surface; uniform float time; uniform vec3 reefs[3]; uniform vec4 vessel;
+      varying vec3 surface; uniform float time; uniform vec3 reefs[${islands.length}]; uniform vec4 vessel;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float noise(vec2 p){
         vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -45,7 +45,7 @@ export function createSea(THREE, scene, islands) {
         float shade=smoothstep(.51,.86,facet);
         vec3 ink=mix(vec3(.025,.265,.37),vec3(.065,.56,.59),shade*.72+beds*.28);
         float shore=0.,breaker=0.;
-        for(int i=0;i<3;i++){
+        for(int i=0;i<${islands.length};i++){
           vec2 delta=(p-reefs[i].xy)*vec2(1.,1.2);
           float angle=atan(delta.y,delta.x);
           float edge=length(delta)-reefs[i].z+.5*sin(angle*6.)+.45*(beds-.5);

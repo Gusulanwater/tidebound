@@ -1,10 +1,13 @@
 import {createSea} from './sea.js';
-/** The sea, sky and the three sailing destinations. All meshes are drawn locally. */
+/** The sea, sky and the sailing destinations. All meshes are drawn locally. */
 export function makeWorld(THREE, scene) {
   const islands = [
     { x: -32, z: -38, r: 8.4, name: '珊瑚港' },
     { x: 45, z: -52, r: 8.8, name: '沉船湾' },
-    { x: 55, z: 20, r: 8.2, name: '灯塔岬' }
+    { x: 55, z: 20, r: 8.2, name: '灯塔岬' },
+    { x: -71, z: 10, r: 9.2, name: '余烬岛' },
+    { x: -4, z: 39, r: 9, name: '鲸骨滩' },
+    { x: 4, z: -77, r: 8, name: '星盘屿' }
   ];
   let seed = 72683;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -267,12 +270,64 @@ export function makeWorld(THREE, scene) {
     }
     wreck(x-1.35,z+5.9);treasure(x+3.27,1.03,z+4.35,.96);
   }
+  function emberCrater(x,z) {
+    const base=flatRing(x,1.1,z,6,4.6,13,.13);
+    const ledge=flatRing(x-.4,3.5,z-.3,4.4,3.4,13,.13);
+    const rim=flatRing(x-.9,6.7,z-.65,2.4,1.8,13,.13);
+    rim.forEach((p,i)=>p[1]+=.48*Math.sin(i*2.8));
+    const pool=flatRing(x-.9,6.18,z-.65,1.55,1.15,13,.13);
+    join(base,ledge,'#6e5260');join(ledge,rim,'#473e51');
+    join(rim,pool,'#b35645');
+    pool.forEach((p,i)=>tri(p,[x-.9,6.14,z-.65],pool[(i+1)%pool.length],'#ffad42'));
+    const course=[[x-.9,6.7,z+1.2],[x-.25,5.4,z+2.2],[x-.48,3.58,z+3.14],[x+.72,2.5,z+3.88],[x+.8,1.38,z+4.7]];
+    for(let i=1;i<course.length;i++){
+      const a=course[i-1],b=course[i];
+      quad(plus(a,[-.24,.04,0]),plus(a,[.25,.04,0]),plus(b,[.25,.04,0]),plus(b,[-.24,.04,0]),'#ff9543');
+    }
+    for(let i=0;i<4;i++)crag(x+3+i*.67,.85,z+2.5-i*.29,.58,1.45-i*.16,.54,'#484558');
+  }
+  function whaleBones(x,z) {
+    // Curved ribs follow the backbone, with a forked fluke at the narrow end.
+    for(let i=0;i<8;i++){
+      const px=x-4.6+i*1.14,scale=.62+.42*Math.sin(i*Math.PI/8);
+      ringPole([px,1.95,z],[px+1.22,1.97,z+.04],.31*scale,.34*scale,'#dcbf86',7);
+      for(const side of [-1,1]){
+        const points=[[0,0],[1.35,.75],[2.0,2.05],[1.78,3.25],[1.23,3.74]];
+        for(let j=1;j<points.length;j++){
+          const point=n=>[px-.15*n,1.85+points[n][1]*scale,z+side*points[n][0]*scale];
+          ringPole(point(j-1),point(j),(.30-.05*(j-1))*scale,(.30-.055*j)*scale,'#fff1c4',7);
+        }
+      }
+    }
+    for(const side of [-1,1])tri([x+4.3,2,z],[x+6,2.9,z+side*1.9],[x+4.8,2.17,z+side*.35],'#dec79c');
+    treasure(x-2,1.3,z+3.6,.76);
+  }
+  function starDome(x,z) {
+    const center=[x,4.55,z],radius=2.55;
+    ringPole([x,1.32,z],[x,2.24,z],3.7,3.42,'#ad8564',10);
+    ringPole([x,2.22,z],[x,4.55,z],3.06,2.8,'#345c77',10);
+    ringPole([x,4.36,z],[x,4.58,z],2.88,2.88,'#e7b354',10);
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+      ringPole(plus(center,[0,radius*Math.sin(a),0]),plus(center,[0,radius*Math.sin(b),0]),
+        radius*Math.cos(a),Math.max(.05,radius*Math.cos(b)),['#347e88','#3e9697','#60aaa3'][i],12);
+    }
+    // An oversized brass telescope gives the dome a recognizable silhouette.
+    ringPole([x+.1,5.7,z],[x+3.55,8.05,z+.6],.36,.61,'#c79a54',10);
+    ringPole([x+3.32,7.9,z+.56],[x+3.64,8.12,z+.63],.7,.7,'#f4cc78',10);
+    ringPole([x+3.64,8.12,z+.63],[x+3.68,8.15,z+.64],.51,.51,'#254665',10);
+    block(x,2.2,z+2.74,.92,1.65,.32,'#263d51');
+    for(let i=0;i<4;i++)block(x,1.08+i*.24,z+4.78-i*.43,1.65,.25,.53,'#c1ab86');
+  }
   islands.forEach((isle,k)=>{
     const {x,z,r}=isle;islandBase(x,z,r);
     if(k===0)port(x,z);
     if(k===1)wreckIsland(x,z);
     if(k===2)lighthouse(x+.38,z-.76);
-    const grove=k===0?[[-4,-2.0,8.8],[-2.4,-3.7,7],[4.2,-2.6,6.4]]:k===1?[[-4.6,-3.0,6.2],[-5.2,-1.1,4.2]]:[[-4,-1,6.7],[-4.1,.84,4.9]];
+    if(k===3)emberCrater(x,z);
+    if(k===4)whaleBones(x,z);
+    if(k===5)starDome(x,z);
+    const grove=k===3?[]:k===4?[[-5,-3,4.4]]:k===0?[[-4,-2.0,8.8],[-2.4,-3.7,7],[4.2,-2.6,6.4]]:k===1?[[-4.6,-3.0,6.2],[-5.2,-1.1,4.2]]:[[-4,-1,6.7],[-4.1,.84,4.9]];
     grove.forEach(([dx,dz,h])=>palm(x+dx,1.17,z+dz,h,range(0,tau)));
     const patches=k===0?[[-4.4,.40],[4.6,-1.5],[4.1,1.5]]:k===1?[[-4.7,.1],[4.8,-2.4]]:[[-4,-.6],[.5,-4.2],[-2.8,2.45]];
     for(const [dx,dz] of patches)for(let j=0;j<4;j++){

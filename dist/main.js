@@ -20,7 +20,10 @@ const ship=makeShip(THREE); scene.add(ship);
 const tales=[
  ['CORAL HARBOR','珊瑚与旧码头','潮水把碎珊瑚留在木桩之间。每天早晨，守港人沿着浅滩走一圈，重新标出昨夜移动的沙脊。','航路笔记','港口外缘的浅色水带是沙洲。沿深青色水面绕行，能看到码头的另一侧。'],
  ['WRECK BAY','最后一片船帆','半截龙骨在退潮时露出海面。湾里的渔人用旧船板修补木栈道，木头上还留着上一艘船的名字。','打捞记录','湾底的残骸挡住了外海的浪，曾是修补帆索的临时锚地。'],
- ['BEACON CAPE','守灯人的夜班','岬角最先迎来海风。天色一暗，守灯人便合上塔门，让灯光越过礁石，替归船标出最后一段航路。','灯塔日志','从岬角回望，可以把群岛的海岸线连成一张完整的航图。']
+ ['BEACON CAPE','守灯人的夜班','岬角最先迎来海风。天色一暗，守灯人便合上塔门，让灯光越过礁石，替归船标出最后一段航路。','灯塔日志','从岬角回望，可以把群岛的海岸线连成一张完整的航图。'],
+ ['CINDER ISLE','尚有余温的山口','一道橙红的熔岩从豁开的山口蜿蜒下来。鞋底踩过黑色浮石时，能听见轻轻的碎裂声。','船匠的记号','从珊瑚港向西南航行，先看见暗紫色山脊，再看见岩壁上的火线。'],
+ ['WHALEBONE SHOAL','白骨拱廊','一列鲸肋从沙中探出，像一艘倒扣的船。退潮后，肋骨之间就成了一条遮阳的小路。','拾潮笔记','灯塔岬以西的南部浅滩藏着一只旧木箱，铜边已被海风磨亮。'],
+ ['ASTROLABE CAY','守星人的铜镜','青铜镜筒探出蓝绿色的圆顶。天文学家曾从这里测量星高，把偏航的船带回群岛。','观星手记','从沉船湾驶向西北，绕过北部浅礁，就能看见山顶望远镜的金色边缘。']
 ];
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));byId('world').append(renderer.domElement)}catch{byId('world').style.background='linear-gradient(#99d7df,#459c9b 45%,#09676c)';}
@@ -86,6 +89,6 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
- byId('targetName').textContent=islands[target].name;byId('distance').textContent=Math.round(distance(target))+' 海尺';byId('count').textContent='已探访 '+visit.size+' / 3';byId('dots').textContent=islands.map((_,i)=>visit.has(i)?'◆':'◇').join(' ');byId('arrival').style.display=nearby()>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)
+ byId('targetName').textContent=islands[target].name;byId('distance').textContent=Math.round(distance(target))+' 海尺';byId('count').textContent='已探访 '+visit.size+' / '+islands.length;byId('dots').textContent=islands.map((_,i)=>visit.has(i)?'◆':'◇').join(' ');byId('arrival').style.display=nearby()>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);if(!renderer)chart();
