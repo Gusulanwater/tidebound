@@ -21,7 +21,16 @@ const world=makeWorld(THREE,scene), islands=world.islands;
 const updateGulls=createGulls(THREE,scene,islands);
 const ship=makeShip(THREE); scene.add(ship);
 const broadside=makeBroadside(THREE,scene,ship,world);
-let sailSet=.66;
+const maxSailingSpeed=14;
+const sailTravelSeconds=1;
+let sailSet=0,sailTarget=0;
+function stopShip(){
+ sailTarget=0;sailSet=0;speed=0;
+}
+function setSailCommand(code){
+ if(code==='KeyW'||code==='ArrowUp')sailTarget=1;
+ if(code==='KeyS'||code==='ArrowDown')sailTarget=0;
+}
 const tales=[
  ['CORAL HARBOR','珊瑚与旧码头','潮水把碎珊瑚留在木桩之间。每天早晨，守港人沿着浅滩走一圈，重新标出昨夜移动的沙脊。','航路笔记','港口外缘的浅色水带是沙洲。沿深青色水面绕行，能看到码头的另一侧。'],
  ['WRECK BAY','最后一片船帆','半截龙骨在退潮时露出海面。湾里的渔人用旧船板修补木栈道，木头上还留着上一艘船的名字。','打捞记录','湾底的残骸挡住了外海的浪，曾是修补帆索的临时锚地。'],
@@ -39,7 +48,7 @@ const spawn=islands[0];
 let x=spawn.x+13,z=spawn.z+15,heading=.12,speed=0,last=0,time=0,drag=null;
 const focus=new THREE.Vector3(x,2,z), desired=new THREE.Vector3(), offset=new THREE.Vector3();
 const pan=new THREE.Vector2();
-let zoom=1,range=68;
+let zoom=1,range=innerWidth/innerHeight<.95?67:56;
 const keys=new Set();
 function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit]}))}catch{}}
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
@@ -54,7 +63,7 @@ function chart(){
 function dock(){
  const i=nearby();
  if(i<0)return;
- speed=0;visit.add(i);save();
+ stopShip();visit.add(i);save();
  const section=sectionForIsland(islands[i].name);
  if(section)openSection(section,i);
  else islandLog(i);
@@ -74,7 +83,7 @@ function openSection(section,islandIndex){
  page.querySelector('h2').focus();
 }
 function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
-function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按 W 扬帆加速，S 减速或倒航。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
+function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
 function options(){
  show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
  const list=page.querySelector('.option-list');
@@ -88,12 +97,12 @@ function options(){
 }
 byId('options').onclick=options;
 byId('map').onclick=chart;byId('close').onclick=()=>dialog.close();
-page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;speed=0;pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
+page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 window.addEventListener('keydown',e=>{if(e.code==='Escape'){
  e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
-}if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
+}if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(drive.includes(e.code)){e.preventDefault();keys.add(e.code);if(!e.repeat)setSailCommand(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
 const canvas=renderer?.domElement;
 if(canvas){
@@ -116,7 +125,7 @@ if(canvas){
    if(touchStart){
      const dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;
      for(const [code,on] of [['KeyA',dx<-12],['KeyD',dx>12],['KeyW',dy<-12],['KeyS',dy>12]]){
-       if(on)keys.add(code);else keys.delete(code);
+       if(on){keys.add(code);setSailCommand(code)}else keys.delete(code);
      }
      return;
    }
@@ -162,15 +171,19 @@ function startIntro(){
  reveal();
 }
 function tick(now){
- const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
+ const elapsed=last?(now-last)/1000:0;
+ const dt=Math.min(elapsed,.05);last=now;time+=dt;
  let turn=0;
  if(!dialog.open){
 turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||keys.has('ArrowRight')))*1.22;
- const f=keys.has('KeyW')||keys.has('ArrowUp'),b=keys.has('KeyS')||keys.has('ArrowDown');speed=THREE.MathUtils.damp(speed,f?14:b?-4:0,f||b?1.6:.6,dt)
- if(f||b)sailSet=THREE.MathUtils.damp(sailSet,f?1:0,2.3,dt);
+ const delta=sailTarget-sailSet;
+ sailSet+=Math.sign(delta)*Math.min(Math.abs(delta),elapsed/sailTravelSeconds);
+ speed=maxSailingSpeed*sailSet;
+ const oldX=x,oldZ=z;
  heading+=turn*dt;
  x=THREE.MathUtils.clamp(x-Math.sin(heading)*speed*dt,-97,97);z=THREE.MathUtils.clamp(z-Math.cos(heading)*speed*dt,-87,58);
- for(const p of islands){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<p.r+3&&d>.001){x=p.x+dx/d*(p.r+3);z=p.z+dz/d*(p.r+3);speed*=.88}}
+ for(const p of islands){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<p.r+3&&d>.001){x=p.x+dx/d*(p.r+3);z=p.z+dz/d*(p.r+3);}}
+ if(dt>0&&speed>0&&Math.hypot(x-oldX,z-oldZ)<speed*dt*.08)stopShip();
  }
  const foreX=Math.sin(heading),foreZ=Math.cos(heading);
  const pitch=(world.height(x+3*foreX,z+3*foreZ,time)-world.height(x-3*foreX,z-3*foreZ,time))/6;
@@ -183,8 +196,10 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  if(!drag)pan.multiplyScalar(Math.exp(-dt*2));
  desired.set(x+pan.x,2,z+pan.y);
  focus.lerp(desired,1-Math.exp(-dt*6));
- range=THREE.MathUtils.damp(range,((camera.aspect<.95?67:56)+Math.abs(speed)*.35)*zoom,5,dt);
+ range=THREE.MathUtils.damp(range,(camera.aspect<.95?67:56)*zoom,5,dt);
  offset.setFromSphericalCoords(range,Math.PI*.31,0);
+ // Raise the camera above its normal resting position without changing the compass bearing.
+ offset.y+=12*zoom*THREE.MathUtils.smoothstep(speed/maxSailingSpeed,0,1);
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
  camera.updateMatrixWorld();broadside.tick(camera,time,dt);
  world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
