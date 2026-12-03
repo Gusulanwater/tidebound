@@ -4,6 +4,8 @@ export function makeShip(THREE) {
   ship.name = 'The Sunward';
   const positions = [], colors = [], windWeights = [];
   let windAt = () => 0;
+  const gathered=[];
+  let gatherPoint=p=>p;
   const palette = new Map();
   const shade = color => {
     if (!palette.has(color)) palette.set(color, new THREE.Color(color));
@@ -11,6 +13,7 @@ export function makeShip(THREE) {
   };
   function triangle(a, b, c, ink) {
     positions.push(...a, ...b, ...c);
+    gathered.push(...gatherPoint(a),...gatherPoint(b),...gatherPoint(c));
     windWeights.push(windAt(a),windAt(b),windAt(c));
     const { r, g, b: blue } = shade(ink);
     for (let i = 0; i < 3; i++) colors.push(r, g, blue);
@@ -129,12 +132,7 @@ export function makeShip(THREE) {
     beam([x,2.49,4.63],[x,2.72,4.63],.115,.13,'#ffcb75',5);
     beam([x,2.72,4.63],[x,2.84,4.63],.17,.045,dark,5);
     beam([x,2.45,4.63],[x,2.49,4.63],.085,.15,dark,5);
-    // Port and starboard gun ports.
-    for(const z of [-2.7,-1.65,-.55,.55,1.55]){
-      const x=side*(Math.abs(z)>2?1.84:2.02);
-      box(x,1.02,z,.12,.32,.37,'#49382d');
-      beam([x,1.04,z],[x+side*.26,1.05,z],.113,.09,'#3c4241');
-    }
+
   }
   const foot=[0,2.02,-4.62],tip=[0,3.55,-6.8];
   beam(foot,tip,.115,.045,timber);
@@ -167,6 +165,12 @@ export function makeShip(THREE) {
         z+zz*Math.cos(yaw)-x*Math.sin(yaw)];
     };
     windAt=p=>Math.min(1,Math.max(0,(top-p[1])/height))*1.3;
+    const fold=([x,y,depth])=>{
+      const drop=Math.max(0,top-y),pleat=Math.cos(drop/height*Math.PI*4);
+      const yardZ=z-x*Math.tan(yaw);
+      return [x,top-.10-drop*.12+.055*pleat,yardZ+(depth-yardZ)*.24+.085*pleat];
+    };
+    gatherPoint=fold;
     const cream=['#fff0ca','#ffdfad','#ffe9c3','#fff1d3'];
     const red=['#a52d38','#bd3d48','#a72b36','#bd3a44'];
     // The upper sail carries ivory bands; the main course has a crimson centre.
@@ -192,12 +196,15 @@ export function makeShip(THREE) {
         triangle(at(0,.48,offset),point(k),point(k+1),k%2?'#ffd375':'#fff3cf');
       }
     }
-    windAt=()=>0;
+    windAt=()=>0;gatherPoint=p=>p;
     const l=at(-1,0),r=at(1,0);
     beam(l,r,.064,.064,timber);
     for(const u of [-1,1]){
       rope(at(u,0),[0,top+.62,z]);
-      rope(at(u,1),[u*1.43,1.7,z+.82],.014);
+      const corner=at(u,1);
+      gatherPoint=p=>Math.hypot(...p.map((v,i)=>v-corner[i]))<.05?fold(p):p;
+      rope(corner,[u*1.43,1.7,z+.82],.014);
+      gatherPoint=p=>p;
     }
   }
   const masts=[{z:-2.63,h:7.0,w:4.25,yaw:-.16},{z:.05,h:8.35,w:5.20,yaw:-.26},{z:2.30,h:6.2,w:3.55,yaw:-.36}];
@@ -228,11 +235,13 @@ export function makeShip(THREE) {
   rope([0,8.69,.05],[0,6.67,2.30],.022);
   rope([0,6.67,2.3],[0,2.4,4.47],.024);
   // Triangular headsail.
+  gatherPoint=([x,y,z])=>[x*.14,3.58+(z+6.54)*.92+(y-3.58-(z+6.54)*.92)*.09,z];
   triangle([0,3.58,-6.54],[0,6.86,-2.98],[.32,3.36,-3.27],'#f0d5a3');
   const geom=new THREE.BufferGeometry();
   geom.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geom.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geom.setAttribute('sailWind',new THREE.Float32BufferAttribute(windWeights,1));
+  geom.morphAttributes.position=[new THREE.Float32BufferAttribute(gathered,3)];
   geom.computeVertexNormals();
   geom.computeBoundingSphere();
   const mesh=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide,flatShading:true}));
@@ -247,7 +256,7 @@ export function makeShip(THREE) {
       transformed.y += sailWind * 0.022 * cos(breeze);
     `);
   };
-  ship.userData.update = seconds => { tideTime.value=seconds; };
+  ship.userData.update = (seconds,canvasSet=1) => { tideTime.value=seconds; mesh.morphTargetInfluences[0]=1-canvasSet; };
   mesh.castShadow=true;
   mesh.receiveShadow=true;
   ship.add(mesh);

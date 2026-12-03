@@ -15,3 +15,5 @@ dialog:has(.atlas){width:min(770px,95vw);max-height:94dvh}article:has(.atlas){pa
 .island-pin small{display:block;font:12px/1.25 system-ui;color:#625436}
 @font-face{font-family:IslandScript;src:url('./fonts/island-script.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap}
 #island-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}.island-lettering{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;color:#fff2ce;filter:drop-shadow(0 2px 2px #183a36);line-height:1.12}.island-lettering span{display:block;font:400 var(--script-size,32px)/1.15 IslandScript,"Kaiti SC",KaiTi,serif;letter-spacing:.045em;paint-order:stroke fill;-webkit-text-stroke:1.35px #433d2e}.island-lettering kbd{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#173e39ed;color:#fff2ce;border-color:#e6c484}.island-lettering [hidden]{display:none}
+
+footer{justify-content:flex-end;pointer-events:none}footer button{pointer-events:auto}@media(max-width:650px){#touch{left:50%;transform:translateX(-50%);white-space:nowrap}}
