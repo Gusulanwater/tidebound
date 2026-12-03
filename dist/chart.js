@@ -53,8 +53,8 @@ export function makeChart(land,islands){
       const pin=document.createElement('button');pin.className='island-pin';pin.dataset.route=i;
       pin.textContent=(visited.has(i)?'✓ ':'')+p.name;
       const section=sectionForIsland(p.name);
-      if(section){
-        const label=document.createElement('small');label.textContent=section.title;
+      if(section||p.facility){
+        const label=document.createElement('small');label.textContent=section?.title??p.facility;
         pin.append(label);
       }
       pin.setAttribute('aria-label','抵达'+p.name+'锚地'+(section?'，查看'+section.title:''));

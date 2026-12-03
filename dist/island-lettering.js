@@ -11,7 +11,7 @@ export function createIslandLettering(islands,host,dock){
     element.hidden=true;
     element.onclick=dock;
     const title=document.createElement('span');
-    title.textContent=section?.title??island.name;
+    title.textContent=section?.title??island.facility??island.name;
     const hint=document.createElement('kbd');
     hint.textContent='E';
     element.append(title,hint);
@@ -26,7 +26,7 @@ export function createIslandLettering(islands,host,dock){
       const strength=1-MathUtils.smoothstep(distance,island.r+12,island.r+36);
       // Anchor over the front half of the island so its title stays near the shoreline.
       point.set(island.x,4.8,island.z+island.r*.42).project(camera);
-      const visible=(section||index===near)&&!paused&&strength>.01&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1;
+      const visible=(section||island.facility||index===near)&&!paused&&strength>.01&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1;
       element.hidden=!visible;
       element.disabled=index!==near;
       if(!visible)continue;

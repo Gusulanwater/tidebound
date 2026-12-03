@@ -4,7 +4,7 @@ export function makeShip(THREE) {
   ship.name = 'The Sunward';
   const positions = [], colors = [], windWeights = [];
   let windAt = () => 0;
-  const gathered=[];
+  const gathered=[],faceInks=[];
   let gatherPoint=p=>p;
   const palette = new Map();
   const shade = color => {
@@ -12,6 +12,7 @@ export function makeShip(THREE) {
     return palette.get(color);
   };
   function triangle(a, b, c, ink) {
+    faceInks.push(ink);
     positions.push(...a, ...b, ...c);
     gathered.push(...gatherPoint(a),...gatherPoint(b),...gatherPoint(c));
     windWeights.push(windAt(a),windAt(b),windAt(c));
@@ -257,6 +258,14 @@ export function makeShip(THREE) {
     `);
   };
   ship.userData.update = (seconds,canvasSet=1) => { tideTime.value=seconds; mesh.morphTargetInfluences[0]=1-canvasSet; };
+  ship.userData.applyLivery=({id,colors:swaps})=>{
+    const attr=geom.attributes.color;
+    faceInks.forEach((ink,i)=>{
+      const color=shade(swaps[ink]??ink);
+      for(let v=i*3;v<i*3+3;v++)attr.setXYZ(v,color.r,color.g,color.b);
+    });
+    attr.needsUpdate=true;ship.userData.livery=id;
+  };
   mesh.castShadow=true;
   mesh.receiveShadow=true;
   ship.add(mesh);

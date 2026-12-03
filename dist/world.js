@@ -5,7 +5,7 @@ export function makeWorld(THREE, scene) {
     { x: -32, z: -38, r: 8.4, name: '珊瑚港' },
     { x: 45, z: -52, r: 8.8, name: '沉船湾' },
     { x: 55, z: 20, r: 8.2, name: '灯塔岬' },
-    { x: -71, z: 10, r: 9.2, name: '余烬岛' },
+    { x: -71, z: 10, r: 9.2, name: '余烬岛', facility: '皮肤仓库' },
     { x: -4, z: 39, r: 9, name: '鲸骨滩' },
     { x: 4, z: -77, r: 8, name: '星盘屿' }
   ];
@@ -324,7 +324,13 @@ export function makeWorld(THREE, scene) {
     if(k===0)port(x,z);
     if(k===1)wreckIsland(x,z);
     if(k===2)lighthouse(x+.38,z-.76);
-    if(k===3)emberCrater(x,z);
+    if(isle.facility){
+      emberCrater(x-1.7,z-1.5);
+      hut(x+2.8,z+2.2);
+      for(let j=0;j<11;j++)block(x+3,.75,z+3.4+j*.46,2,.16,.42,'#ae784b');
+      barrel(x+4.0,1.02,z+3.7,.68);
+      barrel(x+4.8,.96,z+3.1,.55);
+    }
     if(k===4)whaleBones(x,z);
     if(k===5)starDome(x,z);
     const grove=k===3?[]:k===4?[[-5,-3,4.4]]:k===0?[[-4,-2.0,8.8],[-2.4,-3.7,7],[4.2,-2.6,6.4]]:k===1?[[-4.6,-3.0,6.2],[-5.2,-1.1,4.2]]:[[-4,-1,6.7],[-4.1,.84,4.9]];

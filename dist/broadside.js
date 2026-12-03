@@ -68,6 +68,7 @@ export function makeBroadside(T,scene,ship,world={}){
        fx.muzzle(path.start,direction);path.gun.recoilAge=0;
        salvos.push({id:++shotId,damage,ball,path,age:0});
      }
+     ship.dispatchEvent({type:'broadside-fired',side});
    }
    down=false;paths=[];preview.visible=false;
  }

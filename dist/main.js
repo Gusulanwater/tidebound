@@ -1,3 +1,4 @@
+import {liveries} from './liveries.js';
 import {makeBroadside} from './broadside.js';
 import {createIslandLettering} from './island-lettering.js';
 import {sections,sectionForIsland} from './personal.js';
@@ -44,13 +45,20 @@ try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference
 const camera=new THREE.PerspectiveCamera(25,1,.15,660);
 let saved={};try{saved=JSON.parse(localStorage.getItem('tidebound-v1')||'{}')||{}}catch{}
 let visit=new Set((Array.isArray(saved.visit)?saved.visit:[]).filter(i=>Number.isInteger(i)&&islands[i])), target=islands[saved.target]?Number(saved.target):0;
+const validList=value=>Array.isArray(value)?value:[];
+const fired=new Set(validList(saved.fired).filter(side=>side===1||side===-1));
+const earned=new Set(validList(saved.earned).filter(id=>liveries.some(s=>s.achievement&&s.id===id)));
+if(visit.size===islands.length)earned.add('atlas');
+if(fired.size===2)earned.add('twin');
+let equipped=liveries.find(s=>s.id===saved.equipped&&(!s.achievement||earned.has(s.id)))??liveries[0];
+ship.userData.applyLivery(equipped);
 const spawn=islands[0];
 let x=spawn.x+13,z=spawn.z+15,heading=.12,speed=0,last=0,time=0,drag=null;
 const focus=new THREE.Vector3(x,2,z), desired=new THREE.Vector3(), offset=new THREE.Vector3();
 const pan=new THREE.Vector2();
 let zoom=1,range=innerWidth/innerHeight<.95?67:56;
 const keys=new Set();
-function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit]}))}catch{}}
+function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,visit:[...visit],fired:[...fired],earned:[...earned],equipped:equipped.id}))}catch{}}
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
 function show(html){broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
@@ -60,10 +68,58 @@ function chart(){
  show('<div class="eyebrow">TIDEBOUND ARCHIPELAGO</div><h2>群岛航海图</h2><div class="atlas" aria-label="北朝上的群岛航海图"><span class="map-n">▲ N</span><span class="map-s">S</span><span class="map-w">W</span><span class="map-e">E</span></div><p class="chart-key"><span>▲ 当前船位与航向</span><span>点击岛名抵达锚地</span></p>');
  mountChart(page.querySelector('.atlas'),x,z,heading,visit);
 }
+let noticeTimer;
+function award(id){
+ if(earned.has(id))return;
+ earned.add(id);
+ const skin=liveries.find(s=>s.id===id);
+ const notice=byId('reward-notice');
+ notice.textContent='成就 · '+skin.achievement+'　已解锁「'+skin.name+'」';
+ notice.hidden=false;clearTimeout(noticeTimer);
+ noticeTimer=setTimeout(()=>notice.hidden=true,3600);
+}
+ship.addEventListener('broadside-fired',({side})=>{
+ if(fired.has(side))return;
+ fired.add(side);if(fired.size===2)award('twin');save();
+});
+function collection(warehouse=false){
+ const warehouseIndex=islands.findIndex(p=>p.facility);
+ show('<div class="eyebrow">'+(warehouse?'余烬岛':'TIDEBOUND')+'</div><h2>'+(warehouse?'皮肤仓库':'航海成就')+'</h2><div class="liveries"></div><div class="collection-links"></div>');
+ const list=page.querySelector('.liveries');
+ for(const skin of liveries){
+   if(!warehouse&&!skin.achievement)continue;
+   const unlocked=!skin.achievement||earned.has(skin.id);
+   const row=document.createElement('section');row.className='livery-row';
+   const info=document.createElement('div'),title=document.createElement('strong'),description=document.createElement('small');
+   title.textContent=warehouse?skin.name:skin.achievement;
+   const progress=skin.id==='twin'?fired.size+'/2':visit.size+'/'+islands.length;
+   description.textContent=skin.achievement?(warehouse?skin.achievement+' · ':'')+skin.requirement+(unlocked?' · 已完成':' · '+progress):'船厂原装';
+   info.append(title,description);
+   row.style.setProperty('--swatch',skin.swatch);row.append(info);
+   if(warehouse){
+     const button=document.createElement('button');button.className='brass';
+     button.disabled=!unlocked||skin===equipped;button.textContent=!unlocked?'未解锁':skin===equipped?'使用中':'换上';
+     button.onclick=()=>{equipped=skin;ship.userData.applyLivery(skin);save();collection(true)};
+     row.append(button);
+   }else{
+     const reward=document.createElement('span');reward.textContent='奖励 · '+skin.name;row.append(reward);
+   }
+   list.append(row);
+ }
+ const links=page.querySelector('.collection-links');
+ if(warehouse){
+   links.innerHTML='<button class="menu-guide">岛屿日志</button>　<button class="action" data-leave>返回甲板</button>';
+   links.firstElementChild.onclick=()=>islandLog(warehouseIndex);
+ }else{
+   links.innerHTML='<button class="menu-guide" data-options>返回选项</button>　<button class="action">查看仓库位置</button>';
+   links.lastElementChild.onclick=chart;
+ }
+}
 function dock(){
  const i=nearby();
  if(i<0)return;
- stopShip();visit.add(i);save();
+ stopShip();visit.add(i);if(visit.size===islands.length)award('atlas');save();
+ if(islands[i].facility){collection(true);return}
  const section=sectionForIsland(islands[i].name);
  if(section)openSection(section,i);
  else islandLog(i);
@@ -93,6 +149,8 @@ function options(){
    item.onclick=()=>openSection(section);
    list.append(item);
  }
+ const achievements=document.createElement('button');achievements.textContent='航海成就';
+ achievements.onclick=()=>collection();list.append(achievements);
  list.firstElementChild?.focus();
 }
 byId('options').onclick=options;
@@ -199,7 +257,7 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  range=THREE.MathUtils.damp(range,(camera.aspect<.95?67:56)*zoom,5,dt);
  offset.setFromSphericalCoords(range,Math.PI*.31,0);
  // Raise the camera above its normal resting position without changing the compass bearing.
- offset.y+=12*zoom*THREE.MathUtils.smoothstep(speed/maxSailingSpeed,0,1);
+ offset.y+=24*zoom*THREE.MathUtils.smoothstep(speed/maxSailingSpeed,0,1);
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
  camera.updateMatrixWorld();broadside.tick(camera,time,dt);
  world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
