@@ -305,7 +305,7 @@ function tick(now){
  const roll=(world.height(x+1.6*foreZ,z-1.6*foreX,time)-world.height(x-1.6*foreZ,z+1.6*foreX,time))/3.2;
  ship.position.set(x,world.height(x,z,time),z);
  ship.rotation.set(-pitch*.8,heading,roll*.78,'YXZ');
- ship.userData.update(time,sailSet);anchor.draw(time);
+ ship.userData.update(time,sailSet,dialog.open?0:steering(),dt);anchor.draw(time);
  updateGulls(time);
  light.position.set(x-26,42,z+9);light.target.position.set(x,0,z);
  if(!drag)pan.multiplyScalar(Math.exp(-dt*2));

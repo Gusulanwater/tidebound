@@ -117,15 +117,11 @@ export function makeShip(THREE) {
     box(x+side*.046,2.61,3.98,.05,.45,.50,'#ffce6b');
     box(x+side*.08,2.61,3.98,.04,.46,.055,timber);
   }
-  // Aft wheel sits immediately in front of the quarterdeck.
-
-  beam([0,1.89,3.08],[0,2.65,3.08],.085,.07,brown);
-  for(let j=0;j<10;j++){
-    const a=j*Math.PI/5,b=(j+1)*Math.PI/5;
-    const rim=t=>[.32*Math.cos(t),2.64+.32*Math.sin(t),3.09];
-    beam(rim(a),rim(b),.038,.038,brown);
-    beam([0,2.64,3.09],[.42*Math.cos(a),2.64+.42*Math.sin(a),3.09],.026,.026,gold);
-  }
+  // Fixed pedestal between the mainmast and mizzen; the wheel turns on its own axle.
+  const helmZ=1.22;
+  box(.26,1.76,helmZ,.55,.18,.55,brown);
+  beam([.26,1.78,helmZ],[.26,2.64,helmZ],.18,.13,timber);
+  beam([.26,2.61,helmZ],[.26,2.61,helmZ+.23],.115,.115,gold);
   for(const side of [-1,1]){
     const x=side*1.56;
     beam([x,2.26,4.36],[x,2.93,4.36],.044,.035,dark);
@@ -257,7 +253,28 @@ export function makeShip(THREE) {
       transformed.y += sailWind * 0.022 * cos(breeze);
     `);
   };
-  ship.userData.update = (seconds,canvasSet=1) => { tideTime.value=seconds; mesh.morphTargetInfluences[0]=1-canvasSet; };
+  const wheel=new THREE.Group();
+  wheel.name='Helm wheel';
+  wheel.position.set(.26,2.61,helmZ+.24);
+  const oak=new THREE.MeshStandardMaterial({color:0x955336,flatShading:true});
+  const bronze=new THREE.MeshStandardMaterial({color:0xe3af60,metalness:.32,roughness:.52});
+  const ivory=new THREE.MeshStandardMaterial({color:0xffebbe});
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.50,.073,6,24),oak);
+  wheel.add(rim);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.14,.16,.18,8),bronze);
+  hub.rotation.x=Math.PI/2;wheel.add(hub);
+  const spoke=new THREE.CylinderGeometry(.043,.055,.64,6);
+  const knob=new THREE.SphereGeometry(.085,8,5);
+  for(let i=0;i<8;i++){
+    const arm=new THREE.Group();arm.rotation.z=i*Math.PI/4;
+    const rod=new THREE.Mesh(spoke,bronze);rod.position.y=.34;
+    const grip=new THREE.Mesh(knob,i===0?ivory:oak);
+    grip.position.y=.69;grip.scale.y=1.35;arm.add(rod,grip);wheel.add(arm);
+  }
+  ship.userData.update = (seconds,canvasSet=1,steer=0,dt=0) => {
+    tideTime.value=seconds;mesh.morphTargetInfluences[0]=1-canvasSet;
+    wheel.rotation.z=THREE.MathUtils.damp(wheel.rotation.z,steer*Math.PI*.67,8,dt);
+  };
   ship.userData.applyLivery=({id,colors:swaps})=>{
     const attr=geom.attributes.color;
     faceInks.forEach((ink,i)=>{
@@ -268,6 +285,6 @@ export function makeShip(THREE) {
   };
   mesh.castShadow=true;
   mesh.receiveShadow=true;
-  ship.add(mesh);
+  ship.add(mesh,wheel);
   return ship;
 }
