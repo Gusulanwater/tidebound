@@ -20,3 +20,25 @@ footer{justify-content:flex-end;pointer-events:none}footer button{pointer-events
 body{background:#07282e}#seascape{position:fixed;inset:0;clip-path:circle(34px at 50% 50%)}#first-sail{position:fixed;top:21%;left:50%;transform:translateX(-50%);max-width:92vw;padding:9px 16px;background:#103637dc;color:#fff0c8;border:1px solid #bea77888;border-radius:3px;white-space:nowrap;font:14px system-ui;pointer-events:none}#first-sail kbd{margin-right:2px}.touch-hint{display:none}@media(pointer:coarse){.touch-hint{display:inline}.desktop-hint{display:none}.island-lettering kbd{font-size:0}.island-lettering kbd::after{content:'轻点';font-size:12px}}#first-sail.departing{animation:hide-hint 2s forwards}@keyframes hide-hint{0%,80%{opacity:1}100%{opacity:0}}.island-lettering{appearance:none;border:none;padding:0;background:transparent;pointer-events:auto}.island-lettering:disabled{pointer-events:none}
 .livery-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ad956d;padding:14px 0}.livery-row>div{border-left:6px solid var(--swatch);padding-left:10px}.livery-row small{display:block;line-height:1.5;margin-top:4px;color:#5f624e}.livery-row button:disabled{opacity:.6;cursor:default}.livery-row>span{white-space:nowrap;font-size:14px}.collection-links{margin-top:14px}#reward-notice{position:fixed;top:17%;left:50%;transform:translateX(-50%);background:#173d3a;color:#ffe3a1;padding:8px 15px;border:1px solid #b6995a;pointer-events:none;text-align:center}
 #anchor-status{white-space:nowrap;color:#ffe4a4;font:13px system-ui;letter-spacing:0;text-shadow:0 1px 4px #183c42}#anchor-status:empty{display:none}
+
+/* The detail dialog owns the bar, so both disappear when the reader returns to sea. */
+.page-location{
+ position:fixed;inset:auto 0 0;z-index:3;
+ display:flex;align-items:center;justify-content:center;gap:14px;
+ min-height:50px;padding:3px 12px calc(3px + env(safe-area-inset-bottom));
+ background:#315e59;color:#fff3d9;border-top:1px solid #a6afa0;
+ font:500 15px/1.3 "Songti SC",Georgia,serif;letter-spacing:.05em;
+ animation:page-location-arrive .24s ease-out;
+}
+.page-location button{
+ display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;
+ background:radial-gradient(circle,transparent 11px,#cfdbce 11px 12px,transparent 12.5px);
+ color:inherit;font:22px/1 Georgia,serif;
+}
+.page-location button:enabled:hover{color:white;background-color:#48716b}
+.page-location button:disabled{opacity:.38;cursor:default}
+dialog:has(.page-location){max-height:calc(100dvh - 128px - env(safe-area-inset-bottom));background:#e9e4d7}
+dialog:has(.page-location) article{border-color:#a5a697}
+dialog:has(.page-location) h2{color:#173e3b}
+@keyframes page-location-arrive{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.page-location{animation:none}}

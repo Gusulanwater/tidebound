@@ -1,3 +1,4 @@
+import {anchorAudio} from './anchor-audio.js';
 // A fresh press releases the anchor. A separate, uninterrupted hold weighs it.
 export function makeAnchor(T,ship,splash,height,status){
   // The deck is 1.66 high here. Foremast and mainmast stand at z=-2.63 and +0.05.
@@ -26,9 +27,12 @@ export function makeAnchor(T,ship,splash,height,status){
   const waterPoint=new T.Vector3();
   // Paid-out chain length divided by drum radius gives its angular travel.
   const angularTravel=3.05/.31;
-  let dropFrom=0;
+  const dropMs=500,hoistMs=3000,anglePerTooth=Math.PI/4;
+  const audio=anchorAudio();
+  let dropFrom=0,previousTooth=0;
   let state='up',started=0,depth=0,entrySpeed=0,swerve=0,pivotAge=0,splashPending=false;
   function press(now,speed,steer){
+    audio.arm();
     if(state==='up'){
       state='dropping';dropFrom=0;started=now;entrySpeed=speed;
       swerve=steer*Math.min(speed/14,1)*Math.PI*.65;pivotAge=0;splashPending=true;
@@ -38,19 +42,21 @@ export function makeAnchor(T,ship,splash,height,status){
   }
   function release(now=performance.now()){
     if(state!=='raising')return;
-    const complete=now-started>=5000;
+    const complete=now-started>=hoistMs;
     if(complete){state='up';depth=0;return}
-    dropFrom=T.MathUtils.clamp(1-(now-started)/5000,0,1);
+    dropFrom=T.MathUtils.clamp(1-(now-started)/hoistMs,0,1);
     state='dropping';started=now;entrySpeed=0;depth=dropFrom;
     splashPending=dropFrom<.5;
+    previousTooth=Math.floor(dropFrom*angularTravel/anglePerTooth);
+    if(dropFrom<1)audio.tooth(true);
   }
-  function reset(){state='up';depth=0;swerve=0;splashPending=false}
+  function reset(){previousTooth=0;state='up';depth=0;swerve=0;splashPending=false}
   function step(now,dt){
     if(state==='dropping'){
-      depth=T.MathUtils.clamp(dropFrom+(now-started)/100,dropFrom,1);
+      depth=T.MathUtils.clamp(dropFrom+(now-started)/dropMs,dropFrom,1);
       if(depth>=1)state='down';
     }else if(state==='raising'){
-      depth=T.MathUtils.clamp(1-(now-started)/5000,0,1);
+      depth=T.MathUtils.clamp(1-(now-started)/hoistMs,0,1);
       if(depth<=0)state='up';
     }
     const previous=Math.min(1,pivotAge/.48);pivotAge+=dt;
@@ -59,10 +65,16 @@ export function makeAnchor(T,ship,splash,height,status){
     return {locked:state!=='up',speed:state==='dropping'?entrySpeed*(1-depth):0,yaw};
   }
   function draw(t){
-    rotor.rotation.y=depth*angularTravel;
+    const angle=depth*angularTravel;
+    const tooth=Math.floor(angle/anglePerTooth);
+    if(tooth!==previousTooth){
+      audio.tooth(tooth>previousTooth);
+      previousTooth=tooth;
+    }
+    rotor.rotation.y=angle;
     if(splashPending&&depth>.5){
       ship.localToWorld(waterPoint.set(1.8,0,-3.6));waterPoint.y=height(waterPoint.x,waterPoint.z,t);
-      splash(waterPoint);splashPending=false;
+      splash(waterPoint);audio.splash();splashPending=false;
     }
     const text=state==='raising'?'升锚 '+Math.floor((1-depth)*100)+'%':state==='down'?'已抛锚 · 长按空格升锚':state==='dropping'?'抛锚':'';
     if(status.textContent!==text)status.textContent=text;

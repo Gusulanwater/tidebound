@@ -126,6 +126,26 @@ function dock(){
  if(section)openSection(section,i);
  else islandLog(i);
 }
+function addPageBar(label, index, entries, openPage) {
+ const bar=document.createElement('nav');
+ bar.className='page-location';
+ bar.setAttribute('aria-label','当前页面与翻页');
+ const position=document.createElement('span');
+ position.setAttribute('aria-live','polite');
+ position.textContent=label+'　·　'+(index+1)+' / '+entries.length;
+ function arrow(step) {
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=step<0?'‹':'›';
+   button.setAttribute('aria-label',step<0?'上一页':'下一页');
+   const next=index+step;
+   button.disabled=next<0||next>=entries.length;
+   button.onclick=()=>openPage(next);
+   return button;
+ }
+ bar.append(arrow(-1),position,arrow(1));
+ page.append(bar);
+}
 function openSection(section,islandIndex){
  if(section.url){window.location.assign(section.url);return}
  const fromIsland=islandIndex!==undefined;
@@ -138,10 +158,14 @@ function openSection(section,islandIndex){
    actions.innerHTML='<button class="menu-guide">查看岛屿日志</button>　<button class="action" data-leave>返回甲板</button>';
    actions.firstElementChild.onclick=()=>islandLog(islandIndex);
  }else actions.innerHTML='<button class="menu-guide" data-options>返回选项</button>';
+ addPageBar(section.island+' · '+section.title,sections.indexOf(section),sections,next=>openSection(sections[next]));
  page.querySelector('h2').focus();
 }
-function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
-function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格抛锚，转舵中抛锚可急转。再次按住空格五秒升锚，提前松开会重新落锚。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
+function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>');
+ addPageBar(islands[i].name+' · 岛屿日志',i,islands,islandLog);
+ const heading=page.querySelector('h2');heading.tabIndex=-1;heading.focus();
+}
+function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格，锚链在半秒内放尽；转舵中抛锚可急转。再次按住空格三秒升锚，提前松开会重新落锚。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
 function options(){
  show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
  const list=page.querySelector('.option-list');
