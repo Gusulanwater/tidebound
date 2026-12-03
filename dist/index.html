@@ -1,10 +1,10 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#083f46"><title>潮汐群岛 · Tidebound</title><link rel="stylesheet" href="./style.css"></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#083f46"><link rel="icon" href="data:,"><title>潮汐群岛 · Tidebound</title><link rel="stylesheet" href="./style.css"></head>
 <body><main id="world" aria-label="三桅帆船航行场景"></main><div class="vignette"></div>
 <header><div class="brand"><span class="rose" aria-hidden="true">✥</span><div><b>TIDEBOUND</b><small>潮 汐 群 岛</small></div></div><button id="map" class="brass">⌖　航海图 <kbd>M</kbd></button></header>
 <div class="compass" aria-label="船头朝向"><span>◂</span><output id="bearing">N · 000°</output><span>▸</span></div>
 <section class="hud"><div class="overline"><i></i> CAPTAIN’S LOG</div><h1>船长日志</h1><button id="destination" title="打开航海图选择目的地"><span class="diamond">◇</span><span id="targetName">珊瑚港</span><small id="distance"></small></button><div class="progress"><span id="dots">◇ ◇ ◇</span><small id="count">已探访 0 / 3</small></div></section>
 <div id="arrival"><button class="brass" id="dock">靠岸探索 <kbd>E</kbd></button></div>
-<footer><div class="help"><span><kbd>W</kbd><kbd>S</kbd> 操帆</span><span><kbd>A</kbd><kbd>D</kbd> 掌舵</span><span>拖动环视</span></div><button id="guide" class="round" aria-label="航行指南">?</button></footer>
+<footer><div class="help"><span><kbd>W</kbd><kbd>S</kbd> 操帆</span><span><kbd>A</kbd><kbd>D</kbd> 掌舵</span><span>拖动查看 · 滚轮缩放</span></div><button id="guide" class="round" aria-label="航行指南">?</button></footer>
 <div id="touch"><button data-key="KeyA" aria-label="左转">◀</button><button data-key="KeyW">扬帆</button><button data-key="KeyS">收帆</button><button data-key="KeyD" aria-label="右转">▶</button></div>
 <dialog id="sheet"><article><button id="close" class="round close" aria-label="关闭">×</button><div id="page"></div></article></dialog>
 <script type="module" src="./main.js"></script></body></html>
