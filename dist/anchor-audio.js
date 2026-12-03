@@ -1,16 +1,19 @@
-// Short metallic transients are triggered by spindle travel, rather than a looping recording.
+// Local field recording. Source and license are in sounds/CREDITS.txt.
 export function anchorAudio(){
-  let ctx,noise;
+  let ctx,noise,decoded,resuming,active,serial=0,beat=0;
+  const bytes=typeof window==='undefined'?null:fetch(new URL('./sounds/chain-hoist.wav',import.meta.url))
+    .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null);
   function arm(){
     const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
     if(!Audio)return;
     if(!ctx){
       ctx=new Audio();
+      decoded=bytes.then(data=>data&&ctx.decodeAudioData(data)).catch(()=>null);
       noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.45),ctx.sampleRate);
       const samples=noise.getChannelData(0);
       for(let i=0;i<samples.length;i++)samples[i]=2*Math.random()-1;
     }
-    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+    if(ctx.state==='suspended')resuming=ctx.resume().catch(()=>{});
   }
   function pulse(source,volume,duration,filter){
     const env=ctx.createGain(),now=ctx.currentTime;
@@ -35,21 +38,36 @@ export function anchorAudio(){
     osc.frequency.exponentialRampToValueAtTime(end,ctx.currentTime+duration);
     pulse(osc,volume,duration);
   }
-  function tooth(dropping){
-    if(ctx?.state!=='running')return;
-    const pitch=.93+Math.random()*.14;
-    if(dropping){
-      grain(3500,1800,.20,.049,'bandpass');
-      tone(1590*pitch,880*pitch,.042,.065,'triangle');
-    }else{
-      grain(2000,630,.34,.056,'bandpass');
-      tone(510*pitch,210*pitch,.11,.085,'triangle');
-    }
+  function stop(){
+    serial++;
+    if(active){active.stop();active=null}
+  }
+  async function sample(duration,offset,rate,volume){
+    stop();
+    if(!ctx||duration<=0)return;
+    const token=serial,requested=performance.now();
+    const [buffer]=await Promise.all([decoded,resuming]);
+    if(!buffer||token!==serial||ctx.state!=='running')return;
+    const delay=(performance.now()-requested)/1000;
+    const remaining=duration-delay;
+    if(remaining<.008)return;
+    const src=ctx.createBufferSource(),env=ctx.createGain(),now=ctx.currentTime;
+    src.buffer=buffer;src.playbackRate.value=rate;
+    env.gain.setValueAtTime(.001,now);env.gain.linearRampToValueAtTime(volume,now+.004);
+    env.gain.exponentialRampToValueAtTime(.001,now+remaining);
+    src.connect(env).connect(ctx.destination);
+    src.onended=()=>{if(active===src)active=null;src.disconnect();env.disconnect()};
+    active=src;src.start(now,offset+delay*rate);src.stop(now+remaining);
+  }
+  function drop(seconds){sample(seconds,.37,1.12,.74)}
+  function tooth(){
+    const offsets=[.11,.74,1.45,2.14];
+    sample(.14,offsets[beat++%offsets.length],.88,.58);
   }
   function splash(){
     if(ctx?.state!=='running')return;
     grain(3600,400,.48,.36,'lowpass');
     tone(160,63,.17,.18,'sine');
   }
-  return {arm,tooth,splash};
+  return {arm,tooth,drop,stop,splash};
 }

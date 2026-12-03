@@ -34,10 +34,10 @@ export function makeAnchor(T,ship,splash,height,status){
   function press(now,speed,steer){
     audio.arm();
     if(state==='up'){
-      state='dropping';dropFrom=0;started=now;entrySpeed=speed;
-      swerve=steer*Math.min(speed/14,1)*Math.PI*.65;pivotAge=0;splashPending=true;
+      audio.drop(dropMs/1000);state='dropping';dropFrom=0;started=now;entrySpeed=speed;
+      swerve=steer*Math.min(speed/14,1)*(Math.PI/2);pivotAge=0;splashPending=true;
     }else if(state==='down'){
-      state='raising';started=now;
+      audio.stop();state='raising';started=now;
     }
   }
   function release(now=performance.now()){
@@ -48,9 +48,9 @@ export function makeAnchor(T,ship,splash,height,status){
     state='dropping';started=now;entrySpeed=0;depth=dropFrom;
     splashPending=dropFrom<.5;
     previousTooth=Math.floor(dropFrom*angularTravel/anglePerTooth);
-    if(dropFrom<1)audio.tooth(true);
+    if(dropFrom<1)audio.drop((1-dropFrom)*dropMs/1000);
   }
-  function reset(){previousTooth=0;state='up';depth=0;swerve=0;splashPending=false}
+  function reset(){audio.stop();previousTooth=0;state='up';depth=0;swerve=0;splashPending=false}
   function step(now,dt){
     if(state==='dropping'){
       depth=T.MathUtils.clamp(dropFrom+(now-started)/dropMs,dropFrom,1);
@@ -68,7 +68,7 @@ export function makeAnchor(T,ship,splash,height,status){
     const angle=depth*angularTravel;
     const tooth=Math.floor(angle/anglePerTooth);
     if(tooth!==previousTooth){
-      audio.tooth(tooth>previousTooth);
+      if(tooth<previousTooth)audio.tooth();
       previousTooth=tooth;
     }
     rotor.rotation.y=angle;
