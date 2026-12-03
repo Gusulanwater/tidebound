@@ -11,3 +11,5 @@ dialog:has(.atlas){width:min(770px,95vw);max-height:94dvh}article:has(.atlas){pa
 .option-list>*{display:block;background:transparent;border:0;border-top:1px solid #ad956d;color:#264842;text-decoration:none;padding:14px 4px;text-align:left;font:600 19px "Songti SC",serif}
 .option-list>*:hover,.option-list>*:focus-visible{background:#e7d6ae;color:#733e24}
 .menu-guide{background:transparent;border:0;padding:7px 0;text-decoration:underline;text-underline-offset:4px;color:#485b4f}.personal-copy{white-space:pre-line}
+
+.island-pin small{display:block;font:12px/1.25 system-ui;color:#625436}

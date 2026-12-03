@@ -1,4 +1,4 @@
-import {sections} from './personal.js';
+import {sections,sectionForIsland} from './personal.js';
 import {makeChart} from './chart.js';
 import * as THREE from './vendor/three.module.js';
 import {createGulls} from './gulls.js';
@@ -46,21 +46,37 @@ function chart(){
  show('<div class="eyebrow">TIDEBOUND ARCHIPELAGO</div><h2>群岛航海图</h2><div class="atlas" aria-label="北朝上的群岛航海图"><span class="map-n">▲ N</span><span class="map-s">S</span><span class="map-w">W</span><span class="map-e">E</span></div><p class="chart-key"><span>▲ 当前船位与航向</span><span>点击岛名抵达锚地</span></p>');
  mountChart(page.querySelector('.atlas'),x,z,heading,visit);
 }
-function dock(){const i=nearby();if(i<0)return;speed=0;visit.add(i);save();const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
+function dock(){
+ const i=nearby();
+ if(i<0)return;
+ speed=0;visit.add(i);save();
+ const section=sectionForIsland(islands[i].name);
+ if(section)openSection(section,i);
+ else islandLog(i);
+}
+function openSection(section,islandIndex){
+ if(section.url){window.location.assign(section.url);return}
+ const fromIsland=islandIndex!==undefined;
+ show('<div class="eyebrow"></div><h2 tabindex="-1"></h2><p class="personal-copy"></p><div class="section-actions"></div>');
+ page.querySelector('.eyebrow').textContent=section.island;
+ page.querySelector('h2').textContent=section.title;
+ page.querySelector('.personal-copy').textContent=section.text;
+ const actions=page.querySelector('.section-actions');
+ if(fromIsland){
+   actions.innerHTML='<button class="menu-guide">查看岛屿日志</button>　<button class="action" data-leave>返回甲板</button>';
+   actions.firstElementChild.onclick=()=>islandLog(islandIndex);
+ }else actions.innerHTML='<button class="menu-guide" data-options>返回选项</button>';
+ page.querySelector('h2').focus();
+}
+function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>')}
 function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按 W 扬帆加速，S 减速或倒航。用 A、D 左右转舵，拖动画面查看周围，滚轮可调整远近。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
 function options(){
  show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
  const list=page.querySelector('.option-list');
  for(const section of sections){
-   const item=document.createElement(section.url?'a':'button');
+   const item=document.createElement('button');
    item.textContent=section.title;
-   if(section.url)item.href=section.url;
-   else item.onclick=()=>{
-     show('<button class="menu-guide" data-options>返回选项</button><h2></h2><p class="personal-copy"></p>');
-     page.querySelector('h2').textContent=section.title;
-     page.querySelector('.personal-copy').textContent=section.text;
-     page.querySelector('[data-options]').focus();
-   };
+   item.onclick=()=>openSection(section);
    list.append(item);
  }
  list.firstElementChild?.focus();
@@ -110,6 +126,9 @@ turn=(Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||k
  world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
- byId('targetName').textContent=islands[target].name;byId('distance').textContent=Math.round(distance(target))+' 海尺';byId('count').textContent='已探访 '+visit.size+' / '+islands.length;byId('dots').textContent=islands.map((_,i)=>visit.has(i)?'◆':'◇').join(' ');byId('arrival').style.display=nearby()>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)
+ byId('targetName').textContent=islands[target].name;byId('distance').textContent=Math.round(distance(target))+' 海尺';byId('count').textContent='已探访 '+visit.size+' / '+islands.length;byId('dots').textContent=islands.map((_,i)=>visit.has(i)?'◆':'◇').join(' ');const near=nearby();
+ const dockText=near>=0?(sectionForIsland(islands[near].name)?.title||'靠岸探索'):'靠岸探索';
+ if(byId('dockLabel').textContent!==dockText)byId('dockLabel').textContent=dockText;
+ byId('arrival').style.display=near>=0&&!dialog.open?'block':'none';requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);if(!renderer)chart();

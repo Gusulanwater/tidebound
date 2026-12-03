@@ -1,3 +1,4 @@
+import {sectionForIsland} from './personal.js';
 // North is -Z in both the sailing scene and the chart. Rasterize the actual island
 // mesh once, retaining the coastlines, piers and buildings at their world positions.
 const bounds={left:-103,top:-93,width:206,height:158};
@@ -51,7 +52,12 @@ export function makeChart(land,islands){
     for(const [i,p] of islands.entries()){
       const pin=document.createElement('button');pin.className='island-pin';pin.dataset.route=i;
       pin.textContent=(visited.has(i)?'✓ ':'')+p.name;
-      pin.setAttribute('aria-label','抵达'+p.name+'锚地');
+      const section=sectionForIsland(p.name);
+      if(section){
+        const label=document.createElement('small');label.textContent=section.title;
+        pin.append(label);
+      }
+      pin.setAttribute('aria-label','抵达'+p.name+'锚地'+(section?'，查看'+section.title:''));
       position(pin,p.x,p.z);host.append(pin);
     }
     const player=document.createElement('span');player.className='ship-pin';
