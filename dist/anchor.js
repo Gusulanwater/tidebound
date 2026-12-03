@@ -54,7 +54,7 @@ export function makeAnchor(T,ship,splash,height,status){
   function step(now,dt){
     if(state==='dropping'){
       depth=T.MathUtils.clamp(dropFrom+(now-started)/dropMs,dropFrom,1);
-      if(depth>=1)state='down';
+      if(depth>=1){state='down';audio.takeStrain()}
     }else if(state==='raising'){
       depth=T.MathUtils.clamp(1-(now-started)/hoistMs,0,1);
       if(depth<=0)state='up';

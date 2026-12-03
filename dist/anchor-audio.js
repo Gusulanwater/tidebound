@@ -64,10 +64,17 @@ export function anchorAudio(){
     const offsets=[.11,.74,1.45,2.14];
     sample(.14,offsets[beat++%offsets.length],.88,.58);
   }
+  function takeStrain(){
+    if(ctx?.state!=='running')return;
+    // Chain snubs against the drum, followed by the short wooden creak of the loaded spindle.
+    sample(.19,.73,.64,.64);
+    grain(720,210,.25,.24,'bandpass');
+    tone(113,77,.12,.16,'triangle');
+  }
   function splash(){
     if(ctx?.state!=='running')return;
-    grain(3600,400,.48,.36,'lowpass');
-    tone(160,63,.17,.18,'sine');
+    grain(3100,610,.32,.19,'lowpass');
+    tone(160,78,.10,.12,'sine');
   }
-  return {arm,tooth,drop,stop,splash};
+  return {arm,tooth,drop,stop,splash,takeStrain};
 }

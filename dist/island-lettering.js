@@ -1,7 +1,7 @@
 import {Vector3, MathUtils} from './vendor/three.module.js';
 import {sectionForIsland} from './personal.js';
 
-export function createIslandLettering(islands,host,dock){
+export function createIslandLettering(islands,host,dock,indicator){
   const labels=[];
   for(const [index,island] of islands.entries()){
     const section=sectionForIsland(island.name);
@@ -18,9 +18,35 @@ export function createIslandLettering(islands,host,dock){
     host.append(element);
     labels.push({index,island,element,hint,section});
   }
-  const point=new Vector3();
+  const point=new Vector3(),origin=new Vector3(),destination=new Vector3();
+  const needle=indicator.querySelector('i'),name=indicator.querySelector('span');
+  let tracked=null;
+  function updateBearing(camera,x,z,width,height,paused){
+    if(paused||!width||!height){indicator.hidden=true;return}
+    const shore=p=>Math.hypot(p.x-x,p.z-z)-p.r;
+    let closest=tracked&&shore(tracked)<32?tracked:null;
+    for(const p of islands){
+      const distance=shore(p);
+      if(distance<28&&(!closest||distance+1.5<shore(closest)))closest=p;
+    }
+    tracked=closest;indicator.hidden=!tracked;
+    if(!tracked)return;
+    origin.set(x,0,z).project(camera);
+    // Project a short step toward the island: the bearing stays valid offscreen and behind the camera.
+    const dx=tracked.x-x,dz=tracked.z-z,length=Math.hypot(dx,dz)||1;
+    destination.set(x+dx/length,0,z+dz/length).project(camera);
+    const angle=Math.atan2((destination.x-origin.x)*width,(destination.y-origin.y)*height);
+    const reach=Math.min(width,height)*.18;
+    const px=(1+origin.x)*width*.5+Math.sin(angle)*reach;
+    const py=(1-origin.y)*height*.5-Math.cos(angle)*reach;
+    indicator.style.left=MathUtils.clamp(px,48,width-48)+'px';
+    indicator.style.top=MathUtils.clamp(py,58,height-44)+'px';
+    needle.style.transform='rotate('+angle+'rad)';
+    if(name.textContent!==tracked.name)name.textContent=tracked.name;
+  }
   return (camera,x,z,near,paused)=>{
     const width=host.clientWidth,height=host.clientHeight;
+    updateBearing(camera,x,z,width,height,paused);
     for(const {index,island,element,hint,section} of labels){
       const distance=Math.hypot(x-island.x,z-island.z);
       const strength=1-MathUtils.smoothstep(distance,island.r+12,island.r+36);
