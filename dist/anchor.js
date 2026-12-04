@@ -1,13 +1,14 @@
 import {anchorAudio} from './anchor-audio.js';
+import {createIronPropTexture,createWoodPropTexture} from './materials.js';
 // A fresh press releases the anchor. A separate, uninterrupted hold weighs it.
 export function makeAnchor(T,ship,splash,height,status,audio=anchorAudio()){
   // The deck is 1.66 high here. Foremast and mainmast stand at z=-2.63 and +0.05.
   const base=new T.Group();base.name='Anchor capstan';base.position.set(.18,1.63,-1.29);ship.add(base);
   const rotor=new T.Group();rotor.name='Four-bar spindle';base.add(rotor);
-  const iron=new T.MeshStandardMaterial({color:0x303e42,flatShading:true});
-  const brass=new T.MeshStandardMaterial({color:0xe8ad5f,metalness:.3,roughness:.48});
-  const wood=new T.MeshStandardMaterial({color:0x99532e,flatShading:true});
-  const cord=new T.MeshStandardMaterial({color:0xe6c99a});
+  const iron=new T.MeshStandardMaterial({map:createIronPropTexture(T),roughness:.42,metalness:.68});
+  const brass=new T.MeshStandardMaterial({color:0xf4bc5c,metalness:.78,roughness:.26});
+  const wood=new T.MeshStandardMaterial({map:createWoodPropTexture(T,'#a85f34','#613218'),roughness:.68,metalness:.04});
+  const cord=new T.MeshStandardMaterial({color:0xe8cea0,roughness:.88});
   function cylinder(parent,top,bottom,length,y,material){
     const mesh=new T.Mesh(new T.CylinderGeometry(top,bottom,length,12),material);
     mesh.position.y=y;mesh.castShadow=true;parent.add(mesh);return mesh;

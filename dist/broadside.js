@@ -1,5 +1,6 @@
 import {cannonEffects,cannonAudio} from './cannon-effects.js';
 import {createShotTargets} from './shot-targets.js';
+import {createIronPropTexture,createWoodPropTexture} from './materials.js';
 // Solid cannonballs follow the preview curve until their first impact.
 export function makeBroadside(T,scene,ship,world={}){
  const height=world.height??(()=>0);
@@ -9,16 +10,17 @@ export function makeBroadside(T,scene,ship,world={}){
  let shotId=0;
  const guns=[], salvos=[], aim=new T.Vector2(), hit=new T.Vector3(), ray=new T.Raycaster();
  const water=new T.Plane(new T.Vector3(0,1,0),0);
- const iron=new T.MeshStandardMaterial({color:0x242930,roughness:.66,metalness:.32});
- const rim=new T.MeshStandardMaterial({color:0x454951,metalness:.35});
- const bore=new T.MeshBasicMaterial({color:0x080a0e});
- const timber=new T.MeshStandardMaterial({color:0x8b482b});
- const trim=new T.MeshStandardMaterial({color:0xb89055,emissive:0x000000});
+ const ironMap=createIronPropTexture(T),woodMap=createWoodPropTexture(T,'#9d5836','#5a2f18');
+ const iron=new T.MeshStandardMaterial({map:ironMap,roughness:.44,metalness:.68});
+ const rim=new T.MeshStandardMaterial({map:ironMap,color:0xc8d2de,roughness:.36,metalness:.74});
+ const bore=new T.MeshBasicMaterial({color:0x0b0e13});
+ const timber=new T.MeshStandardMaterial({map:woodMap,roughness:.70,metalness:.05});
+ const trim=new T.MeshStandardMaterial({color:0xf6c05a,metalness:.78,roughness:.26,emissive:0x000000});
  function part(parent,geometry,mat,x,y,z){
    const obj=new T.Mesh(geometry,mat);obj.position.set(x,y,z);parent.add(obj);return obj;
  }
  for(const side of [-1,1])for(const z of [-2.85,-1.38,.12,1.62]){
-   const base=new T.Group();ship.add(base);base.position.set(side*1.48,1.8,z);base.rotation.y=side*Math.PI/2;
+   const base=new T.Group();ship.add(base);base.position.set(side*1.58,1.76,z);base.rotation.y=side*Math.PI/2;base.scale.setScalar(.76);
    part(base,new T.BoxGeometry(.57,.29,.95),timber,0,.11,.02);
    const barrel=new T.Group();base.add(barrel);barrel.position.y=.43;barrel.rotation.x=-.11;
    function tube(a,b,length,mat,offset){

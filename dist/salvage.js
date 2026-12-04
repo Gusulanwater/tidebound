@@ -1,7 +1,13 @@
+import {createIronPropTexture,createWoodPropTexture} from './materials.js';
 // Raycast the visible cargo itself. No screen-space aim assist or enlarged hit boxes.
 export function createSalvage(T,scene,ship,world,onReward,onBlast){
-  const color=hex=>new T.MeshStandardMaterial({color:hex,flatShading:true});
-  const wood=color(0xa76a3c),iron=color(0x394c50),slat=color(0xebae67),rope=color(0xccac78);
+  const woodTex=createWoodPropTexture(T,'#b37240','#6d3e1e');
+  const slatTex=createWoodPropTexture(T,'#e7b06b','#a16c35');
+  const ironTex=createIronPropTexture(T);
+  const wood=new T.MeshStandardMaterial({map:woodTex,roughness:.72,metalness:.04});
+  const iron=new T.MeshStandardMaterial({map:ironTex,roughness:.44,metalness:.66});
+  const slat=new T.MeshStandardMaterial({map:slatTex,roughness:.68,metalness:.05});
+  const rope=new T.MeshStandardMaterial({color:0xd8bc8c,roughness:.85});
   function mesh(parent,geo,mat,x=0,y=0,z=0){
     const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;
   }

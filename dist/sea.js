@@ -1,114 +1,351 @@
-// Each swell travels in a different direction. The hull and the ocean sample the same surface.
+// Stylized Caribbean ocean with analytical wave normals, shoreline foam, caustics,
+// sun sparkles, scene fog integration and soft painterly wake bubbles.
 const swells = [
-  [.22, .29, .23, .94],
-  [-.34, .14, .13, .76],
-  [.49, .41, .075, 1.28],
+  [0.19, 0.24, 0.22, 0.92],
+  [-0.29, 0.14, 0.13, 0.78],
+  [0.42, 0.34, 0.065, 1.24],
+  [-0.14, -0.37, 0.055, 1.05]
 ];
-const shaderHeight = swells.map(([x,z,a,s]) =>
-  a+' * sin(dot(p, vec2('+x+', '+z+')) + t * '+s+')'
-).join(' + ');
+
+const shaderHeight = swells
+  .map(([kx, kz, a, s]) => `${a} * sin(dot(p, vec2(${kx}, ${kz})) + t * ${s})`)
+  .join(' + ');
+
+const shaderGradX = swells
+  .map(([kx, kz, a, s]) => `${(a * kx).toFixed(5)} * cos(dot(p, vec2(${kx}, ${kz})) + t * ${s})`)
+  .join(' + ');
+
+const shaderGradZ = swells
+  .map(([kx, kz, a, s]) => `${(a * kz).toFixed(5)} * cos(dot(p, vec2(${kx}, ${kz})) + t * ${s})`)
+  .join(' + ');
+
+function createFoamTexture(THREE) {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Soft stylized ring + creamy center for cute cartoon sea foam
+  const core = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.48);
+  core.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+  core.addColorStop(0.45, 'rgba(236, 253, 252, 0.78)');
+  core.addColorStop(0.76, 'rgba(210, 248, 247, 0.32)');
+  core.addColorStop(1.0, 'rgba(210, 248, 247, 0.0)');
+  ctx.fillStyle = core;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 export function createSea(THREE, scene, islands) {
-  function height(x,z,t) {
-    return swells.reduce((h,[kx,kz,a,s])=>h+a*Math.sin(kx*x+kz*z+s*t),0);
+  function height(x, z, t) {
+    let h = 0;
+    for (let i = 0; i < swells.length; i++) {
+      const [kx, kz, a, s] = swells[i];
+      h += a * Math.sin(kx * x + kz * z + s * t);
+    }
+    return h;
   }
+
   const uniforms = {
-    time:{value:0}, reefs:{value:islands.map(p=>new THREE.Vector3(p.x,p.z,p.r))},
-    vessel:{value:new THREE.Vector4()},
+    time: { value: 0 },
+    reefs: { value: islands.map(p => new THREE.Vector3(p.x, p.z, p.r)) },
+    vessel: { value: new THREE.Vector4() },
+    sunDir: { value: new THREE.Vector3(-0.56, 0.66, -0.49).normalize() },
+    fogColor: { value: new THREE.Color(0x9ee3f0) },
+    fogNear: { value: 70 },
+    fogFar: { value: 260 }
   };
-  // The detailed patch follows the vessel in whole grid increments so swells stay in world space.
-  const geo = new THREE.PlaneGeometry(320,320,256,256);
-  geo.rotateX(-Math.PI/2);
-  const sea = new THREE.Mesh(geo,new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader:`
-      uniform float time; varying vec3 surface;
-      float height(vec2 p,float t){return ${shaderHeight};}
-      void main(){
-        surface=(modelMatrix*vec4(position,1.)).xyz;
-        surface.y=height(surface.xz,time);
-        gl_Position=projectionMatrix*viewMatrix*vec4(surface,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 surface; uniform float time; uniform vec3 reefs[${islands.length}]; uniform vec4 vessel;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){
-        vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-      }
-      void main(){
-        vec2 p=surface.xz;
-        float grain=noise(p*.47+vec2(.09*time,0.));
-        float beds=noise(p*.09);
-        vec3 normal=normalize(cross(dFdx(surface),dFdy(surface)));
-        float facet=dot(normal,normalize(vec3(-.6,.68,.44)));
-        float shade=smoothstep(.51,.86,facet);
-        vec3 ink=mix(vec3(.025,.265,.37),vec3(.065,.56,.59),shade*.72+beds*.28);
-        float shore=0.,breaker=0.;
-        for(int i=0;i<${islands.length};i++){
-          vec2 delta=(p-reefs[i].xy)*vec2(1.,1.2);
-          float angle=atan(delta.y,delta.x);
-          float edge=length(delta)-reefs[i].z+.5*sin(angle*6.)+.45*(beds-.5);
-          shore=max(shore,1.-smoothstep(-.5,8.5,edge));
-          float surf=fract(edge*.48+time*.27+.09*sin(angle*9.)+.13*grain);
-          breaker=max(breaker,(1.-smoothstep(.045,.16,abs(surf-.47)))*
-            smoothstep(-.9,.35,edge)*(1.-smoothstep(.7,4.5,edge))*smoothstep(.17,.59,grain));
+
+  // Large ocean sheet that snaps in grid steps around the ship so waves stay locked in world space.
+  const size = 680;
+  const segments = 220;
+  const step = size / segments;
+  const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+  geo.rotateX(-Math.PI / 2);
+
+  const sea = new THREE.Mesh(
+    geo,
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: `
+        uniform float time;
+        varying vec3 vWorldPos;
+        varying float vWaveH;
+        varying float vFogDepth;
+
+        float waveHeight(vec2 p, float t) {
+          return ${shaderHeight};
         }
-        ink=mix(ink,vec3(.20,.77,.68)+.06*shade,shore*.91);
-        // Refracted light on shallow sand, with broken edges like brush marks.
-        vec2 bend=vec2(noise(p*.32+time*.08),noise(p*.27-time*.07));
-        float lines=abs(sin(p.x*1.4+bend.y*4.+time*.27)+.82*cos(p.y*1.68+bend.x*4.));
-        ink+=vec3(.065,.083,.036)*(1.-smoothstep(.02,.14,lines))*shore;
-        // Short crest highlights run across the wind. Only the lit faces pick them up.
-        float sweep=sin(dot(p,vec2(.49,1.33))+1.45*sin(p.x*.48)+2.2*grain+time*.96);
-        float crest=smoothstep(.91,.99,sweep)*smoothstep(.57,.78,grain)*(.19+.73*shade);
-        ink=mix(ink,vec3(.65,.88,.83),crest*.69);
-        vec2 rel=p-vessel.xy;
-        vec2 boat=vec2(dot(rel,vec2(cos(vessel.z),-sin(vessel.z))),dot(rel,vec2(sin(vessel.z),cos(vessel.z))));
-        float shadow=length((boat-vec2(.24,.32))/vec2(2.15,5.3));
-        ink*=1.-.36*(1.-smoothstep(.7,1.25,shadow));
-        float cut=length(boat/vec2(1.97,4.98));
-        float bow=(1.-smoothstep(.025,.13,abs(cut-1.)))*
-                  (1.-smoothstep(-3.,2.,boat.y))*smoothstep(.08,.55,grain)*clamp(abs(vessel.w)*.16,0.,1.);
-        ink=mix(ink,vec3(.90,.97,.85),max(bow,breaker)*.88);
-        gl_FragColor=vec4(ink,1.);
-      }`
-  }));
+
+        void main() {
+          vec3 pos = (modelMatrix * vec4(position, 1.0)).xyz;
+          float h = waveHeight(pos.xz, time);
+          pos.y = h;
+          vWorldPos = pos;
+          vWaveH = h;
+          vec4 mvPosition = viewMatrix * vec4(pos, 1.0);
+          vFogDepth = -mvPosition.z;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vWorldPos;
+        varying float vWaveH;
+        varying float vFogDepth;
+
+        uniform float time;
+        uniform vec3 reefs[${islands.length}];
+        uniform vec4 vessel;
+        uniform vec3 sunDir;
+        uniform vec3 fogColor;
+        uniform float fogNear;
+        uniform float fogFar;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          return noise(p) * 0.58 + noise(p * 2.07 + vec2(1.7, -2.3)) * 0.29 + noise(p * 4.2 - vec2(0.9, 1.4)) * 0.13;
+        }
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float t = time;
+
+          // Smooth analytical swell normal + multi-scale directional wavelets (authentic Sea-of-Thieves surface ripples)
+          float dhdx = ${shaderGradX};
+          float dhdz = ${shaderGradZ};
+          float eps = 0.28;
+          vec2 uvA = p * 0.34 + vec2(t * 0.22, -t * 0.15);
+          vec2 uvB = p * 0.72 + vec2(-t * 0.26, t * 0.31);
+          float h0 = fbm(uvA) * 0.65 + noise(uvB) * 0.35;
+          float hx = fbm(uvA + vec2(eps, 0.0)) * 0.65 + noise(uvB + vec2(eps, 0.0)) * 0.35;
+          float hz = fbm(uvA + vec2(0.0, eps)) * 0.65 + noise(uvB + vec2(0.0, eps)) * 0.35;
+          float n2 = noise(p * 1.15 + vec2(-t * 0.28, t * 0.36));
+          vec3 normal = normalize(vec3(
+            -dhdx - (hx - h0) * 1.15,
+            1.0,
+            -dhdz - (hz - h0) * 1.15
+          ));
+
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float ndotl = clamp(dot(normal, sunDir), 0.0, 1.0);
+          float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.4);
+
+          // Rich Sea-of-Thieves Caribbean turquoise palette with deep troughs & glowing translucent crests
+          float macroColor = fbm(p * 0.045 + vec2(t * 0.02, -t * 0.015));
+          vec3 deepSea   = vec3(0.009, 0.145, 0.275);
+          vec3 midSea    = vec3(0.022, 0.345, 0.475);
+          vec3 sunCrest  = vec3(0.075, 0.605, 0.640);
+
+          float litBand = smoothstep(0.24, 0.84, ndotl);
+          vec3 color = mix(deepSea, midSea, litBand * 0.78 + macroColor * 0.22);
+          float crestGlow = smoothstep(0.02, 0.34, vWaveH + (h0 - 0.5) * 0.16) * (0.40 + 0.60 * litBand);
+          color = mix(color, sunCrest, crestGlow * 0.62);
+
+          // Crisp sky reflection + subtle ripple glint
+          vec3 skyTint = vec3(0.42, 0.82, 0.94);
+          color = mix(color, skyTint, clamp(fresnel * 0.42, 0.0, 0.38));
+
+          // Island shallow lagoons, stylized caustics, and lively cartoon surf rings
+          float shore = 0.0;
+          float shallowSand = 0.0;
+          float breaker = 0.0;
+          float rippleGrain = fbm(p * 0.38 + vec2(t * 0.08, t * 0.05));
+
+          for (int i = 0; i < ${islands.length}; i++) {
+            vec2 delta = (p - reefs[i].xy) * vec2(1.0, 1.18);
+            float ang = atan(delta.y, delta.x);
+            float wobble = 0.65 * sin(ang * 5.0 + float(i)) + 0.38 * cos(ang * 9.0 - t * 0.35) + 0.85 * (rippleGrain - 0.5);
+            float edge = length(delta) - reefs[i].z + wobble;
+
+            shore = max(shore, 1.0 - smoothstep(-0.6, 11.5, edge));
+            shallowSand = max(shallowSand, 1.0 - smoothstep(-0.4, 3.6, edge));
+
+            // Two staggered stylized white foam waves lapping the beach
+            float wave1 = fract(edge * 0.38 + t * 0.26 + 0.14 * rippleGrain);
+            float band1 = (1.0 - smoothstep(0.04, 0.14, abs(wave1 - 0.5)))
+              * smoothstep(-0.8, 0.3, edge) * (1.0 - smoothstep(1.2, 5.2, edge));
+            float beachRim = (1.0 - smoothstep(0.0, 1.15, abs(edge - 0.25))) * smoothstep(0.24, 0.58, rippleGrain);
+            breaker = max(breaker, max(band1 * smoothstep(0.22, 0.62, rippleGrain), beachRim * 0.95));
+          }
+
+          vec3 lagoonColor = vec3(0.23, 0.82, 0.77);
+          vec3 sandGlow    = vec3(0.56, 0.92, 0.80);
+          color = mix(color, lagoonColor, shore * 0.82);
+          color = mix(color, sandGlow, shallowSand * 0.45);
+
+          // Painterly shallow-water caustics
+          vec2 cWarp = vec2(noise(p * 0.35 + t * 0.11), noise(p * 0.31 - t * 0.09));
+          float causticPattern = abs(sin(p.x * 1.15 + cWarp.y * 4.2 + t * 0.32) + cos(p.y * 1.25 + cWarp.x * 4.0 - t * 0.25));
+          float caustics = (1.0 - smoothstep(0.02, 0.18, causticPattern)) * shore;
+          color += vec3(0.16, 0.20, 0.14) * caustics;
+
+          // Subtle Wind-Waker style open-ocean foam wisps on tallest crests
+          float wispNoise = fbm(p * 0.48 + vec2(t * 0.18, -t * 0.12));
+          float openFoam = smoothstep(0.68, 0.82, wispNoise) * smoothstep(0.14, 0.34, vWaveH);
+          color = mix(color, vec3(0.84, 0.98, 0.98), openFoam * 0.34);
+
+          // Crisp stylized sun specular sparkles
+          vec3 halfVec = normalize(sunDir + viewDir);
+          float spec = pow(max(dot(normal, halfVec), 0.0), 86.0);
+          float sparkle = smoothstep(0.32, 0.75, spec) * smoothstep(0.38, 0.72, n2);
+          color += vec3(1.0, 0.96, 0.82) * (spec * 0.42 + sparkle * 0.72);
+
+          // Vessel soft water shadow + crisp bow foam collar
+          vec2 rel = p - vessel.xy;
+          vec2 boat = vec2(
+            dot(rel, vec2(cos(vessel.z), -sin(vessel.z))),
+            dot(rel, vec2(sin(vessel.z),  cos(vessel.z)))
+          );
+          float hullShadow = length((boat - vec2(0.18, 0.25)) / vec2(2.35, 5.45));
+          color *= 1.0 - 0.32 * (1.0 - smoothstep(0.62, 1.3, hullShadow));
+
+          float bowDist = length(boat / vec2(2.05, 5.05));
+          float bowCollar = (1.0 - smoothstep(0.02, 0.16, abs(bowDist - 1.0)))
+            * (1.0 - smoothstep(-3.2, 2.2, boat.y))
+            * smoothstep(0.15, 0.62, rippleGrain)
+            * clamp(0.22 + abs(vessel.w) * 0.14, 0.0, 1.0);
+
+          vec3 foamWhite = vec3(0.97, 0.995, 0.99);
+          color = mix(color, foamWhite, clamp(max(bowCollar, breaker), 0.0, 1.0) * 0.92);
+
+          // Seamless linear fog matching scene.fog so ocean melts cleanly into the sky horizon
+          float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+          color = mix(color, fogColor, fogFactor);
+
+          gl_FragColor = vec4(color, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    })
+  );
+  sea.renderOrder = -1;
   scene.add(sea);
 
-  // Detached foam strokes remember the actual path of the stern through a turn.
-  const foam=new THREE.InstancedMesh(new THREE.CircleGeometry(1,7),new THREE.MeshBasicMaterial({
-    color:0xc4eee4,side:THREE.DoubleSide,transparent:true,opacity:.72,depthWrite:false,
-    polygonOffset:true,polygonOffsetFactor:-2
-  }),120);
-  foam.count=0;foam.frustumCulled=false;scene.add(foam);
-  const strokes=[], stamp=new THREE.Object3D();
-  let lastEmission=-1,prevX=Infinity,prevZ=Infinity;
-  function update(t,x,z,heading,speed){
-    uniforms.time.value=t;uniforms.vessel.value.set(x,z,heading,speed);
-    sea.position.set(Math.round(x/5)*5,0,Math.round(z/5)*5);
-    if(Math.hypot(x-prevX,z-prevZ)>16)strokes.length=0;
-    prevX=x;prevZ=z;
-    if(Math.abs(speed)>1.3&&t-lastEmission>.095){
-      lastEmission=t;
-      for(const side of [-1,1]){
-        const sideOffset=side*(1.15+Math.random()*.36),aft=speed>0?3.75:-3.9;
-        strokes.push({x:x+sideOffset*Math.cos(heading)+aft*Math.sin(heading),
-          z:z-sideOffset*Math.sin(heading)+aft*Math.cos(heading),side,heading,born:t,
-          life:1.55+Math.random()*.8,size:.55+Math.random()*.55});
+  // Soft circular wake bubbles trailing behind the stern
+  const foamTex = createFoamTexture(THREE);
+  const maxWake = 150;
+  const foamMat = new THREE.MeshBasicMaterial({
+    map: foamTex,
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2
+  });
+  const foam = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), foamMat, maxWake);
+  foam.count = 0;
+  foam.frustumCulled = false;
+  scene.add(foam);
+
+  const strokes = [];
+  const stamp = new THREE.Object3D();
+  const wakeColor = new THREE.Color();
+  let lastEmission = -1;
+  let prevX = Infinity;
+  let prevZ = Infinity;
+
+  function update(t, x, z, heading, speed) {
+    uniforms.time.value = t;
+    uniforms.vessel.value.set(x, z, heading, speed);
+    if (scene.fog) {
+      uniforms.fogColor.value.copy(scene.fog.color);
+      uniforms.fogNear.value = scene.fog.near;
+      uniforms.fogFar.value = scene.fog.far;
+    }
+
+    // Snap sea mesh in exact vertex step increments so wave geometry never swims
+    sea.position.set(
+      Math.round(x / step) * step,
+      0,
+      Math.round(z / step) * step
+    );
+
+    if (Math.hypot(x - prevX, z - prevZ) > 16) strokes.length = 0;
+    prevX = x;
+    prevZ = z;
+
+    if (Math.abs(speed) > 1.1 && t - lastEmission > 0.075) {
+      lastEmission = t;
+      for (const side of [-1, 1]) {
+        if (strokes.length >= maxWake) strokes.shift();
+        const sideOffset = side * (1.1 + Math.random() * 0.42);
+        const aft = speed > 0 ? 3.8 : -4.0;
+        strokes.push({
+          x: x + sideOffset * Math.cos(heading) + aft * Math.sin(heading),
+          z: z - sideOffset * Math.sin(heading) + aft * Math.cos(heading),
+          side,
+          heading,
+          born: t,
+          life: 1.7 + Math.random() * 0.75,
+          size: 1.05 + Math.random() * 0.85
+        });
+      }
+      // Center frothy stern swirl
+      if (strokes.length < maxWake) {
+        const aft = speed > 0 ? 4.35 : -4.4;
+        strokes.push({
+          x: x + aft * Math.sin(heading) + (Math.random() - 0.5) * 0.5,
+          z: z + aft * Math.cos(heading) + (Math.random() - 0.5) * 0.5,
+          side: 0,
+          heading,
+          born: t,
+          life: 1.2 + Math.random() * 0.5,
+          size: 0.9 + Math.random() * 0.55
+        });
       }
     }
-    for(let i=strokes.length-1;i>=0;i--)if(t-strokes[i].born>strokes[i].life)strokes.splice(i,1);
-    foam.count=strokes.length;
-    for(let i=0;i<strokes.length;i++){
-      const s=strokes[i],age=t-s.born,f=age/s.life,drift=age*(1.25+.18*age)*s.side;
-      const sx=s.x+Math.cos(s.heading)*drift,sz=s.z-Math.sin(s.heading)*drift;
-      const width=s.size*Math.sin(Math.PI*(.13+.87*f));
-      stamp.position.set(sx,height(sx,sz,t)+.065,sz);
-      stamp.rotation.set(-Math.PI/2,0,-s.heading+s.side*.4,'YXZ');
-      stamp.scale.set(width*.31,width,1);stamp.updateMatrix();foam.setMatrixAt(i,stamp.matrix);
+
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      if (t - strokes[i].born > strokes[i].life) strokes.splice(i, 1);
     }
-    foam.instanceMatrix.needsUpdate=true;
+
+    foam.count = strokes.length;
+    for (let i = 0; i < strokes.length; i++) {
+      const s = strokes[i];
+      const age = t - s.born;
+      const f = age / s.life;
+      const drift = age * (1.28 + 0.16 * age) * s.side;
+      const sx = s.x + Math.cos(s.heading) * drift;
+      const sz = s.z - Math.sin(s.heading) * drift;
+      const envelope = Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * f));
+      const scale = s.size * (0.45 + 1.05 * envelope);
+
+      stamp.position.set(sx, height(sx, sz, t) + 0.08, sz);
+      stamp.rotation.set(-Math.PI / 2, 0, -s.heading + s.side * 0.35, 'YXZ');
+      stamp.scale.set(scale * (s.side === 0 ? 1.0 : 0.78), scale * 1.15, 1);
+      stamp.updateMatrix();
+      foam.setMatrixAt(i, stamp.matrix);
+
+      // Gentle turquoise-white tint fade
+      const fade = 1 - f * f;
+      wakeColor.setRGB(0.82 + 0.18 * fade, 0.96 + 0.04 * fade, 0.97 + 0.03 * fade);
+      foam.setColorAt(i, wakeColor);
+    }
+    foam.instanceMatrix.needsUpdate = true;
+    if (foam.instanceColor) foam.instanceColor.needsUpdate = true;
   }
-  return {height,update};
+
+  return { height, update };
 }
