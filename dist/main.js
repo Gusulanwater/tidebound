@@ -6,7 +6,7 @@ import { makeAnchor } from './anchor.js';
 import { liveries } from './liveries.js';
 import { makeBroadside } from './broadside.js';
 import { createIslandLettering } from './island-lettering.js';
-import { sections, sectionForIsland } from './personal.js';
+import { sections, portfolioProjects, sectionForIsland, projectForIsland } from './personal.js';
 import { makeChart } from './chart.js';
 import * as THREE from './vendor/three.module.js';
 import { createGulls } from './gulls.js';
@@ -399,6 +399,11 @@ function openDockPage(i) {
     collection(true);
     return;
   }
+  const project = projectForIsland(islands[i].name);
+  if (project?.url) {
+    window.location.assign(project.url);
+    return;
+  }
   const section = sectionForIsland(islands[i].name);
   if (section) openSection(section, i);
   else islandLog(i);
@@ -431,10 +436,67 @@ function openSection(section, islandIndex) {
     return;
   }
   const fromIsland = islandIndex !== undefined;
-  show('<div class="eyebrow"></div><h2 tabindex="-1"></h2><p class="personal-copy"></p><div class="section-actions"></div>', true);
+  show('<div class="eyebrow"></div><h2 tabindex="-1"></h2><p class="personal-copy"></p><div class="portfolio-list" hidden></div><div class="section-actions"></div>', true);
   page.querySelector('.eyebrow').textContent = section.island;
   page.querySelector('h2').textContent = section.title;
   page.querySelector('.personal-copy').textContent = section.text;
+
+  if (section.id === 'work' && portfolioProjects.length) {
+    const list = page.querySelector('.portfolio-list');
+    list.hidden = false;
+    for (const project of portfolioProjects) {
+      const card = document.createElement('section');
+      card.className = 'portfolio-card';
+
+      const info = document.createElement('div');
+      info.className = 'portfolio-info';
+
+      const head = document.createElement('div');
+      head.className = 'portfolio-head';
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = project.title;
+      const islandBadge = document.createElement('span');
+      islandBadge.className = 'portfolio-island';
+      islandBadge.textContent = project.island;
+      head.append(titleEl, islandBadge);
+
+      const summaryEl = document.createElement('small');
+      summaryEl.textContent = project.summary;
+
+      const urlEl = document.createElement('code');
+      urlEl.className = 'portfolio-url';
+      urlEl.textContent = project.url;
+
+      info.append(head, summaryEl, urlEl);
+
+      const controls = document.createElement('div');
+      controls.className = 'portfolio-actions';
+
+      const targetIndex = islands.findIndex(item => item.name === project.island);
+      if (targetIndex >= 0) {
+        const sailBtn = document.createElement('button');
+        sailBtn.type = 'button';
+        sailBtn.className = 'menu-guide portfolio-sail';
+        sailBtn.dataset.route = String(targetIndex);
+        sailBtn.textContent = '航行至岛';
+        controls.append(sailBtn);
+      }
+
+      if (project.url) {
+        const link = document.createElement('a');
+        link.className = 'brass portfolio-link';
+        link.href = project.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = '打开站点 ↗';
+        controls.append(link);
+      }
+
+      card.append(info, controls);
+      list.append(card);
+    }
+  }
+
   const actions = page.querySelector('.section-actions');
   if (fromIsland) {
     actions.innerHTML = '<button class="menu-guide">查看岛屿日志</button><button class="action" data-leave>返回甲板</button>';

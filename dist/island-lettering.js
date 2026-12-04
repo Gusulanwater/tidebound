@@ -1,5 +1,5 @@
 import { Vector3, MathUtils } from './vendor/three.module.js';
-import { sectionForIsland } from './personal.js';
+import { sectionForIsland, projectForIsland } from './personal.js';
 
 // Clean floating island nameplates, playful dock prompt pill and gentle nearby compass pointer.
 export function createIslandLettering(islands, host, dock, indicator) {
@@ -17,7 +17,8 @@ export function createIslandLettering(islands, host, dock, indicator) {
     title.textContent = island.name;
 
     const section = sectionForIsland(island.name);
-    const tagText = section?.title ?? island.facility ?? '';
+    const project = projectForIsland(island.name);
+    const tagText = section?.title ?? (project ? project.title + ' ↗' : island.facility ?? '');
     let badge = null;
     if (tagText) {
       badge = document.createElement('em');
@@ -27,9 +28,9 @@ export function createIslandLettering(islands, host, dock, indicator) {
 
     const cue = document.createElement('span');
     cue.className = 'dock-cue';
-    cue.innerHTML = '靠岸探索 <kbd>E</kbd>';
+    cue.innerHTML = project?.url ? '跳转访问 <kbd>E</kbd>' : '靠岸探索 <kbd>E</kbd>';
 
-    element.setAttribute('aria-label', '靠岸探索 · ' + island.name);
+    element.setAttribute('aria-label', (project?.url ? '跳转访问 · ' : '靠岸探索 · ') + island.name);
     if (badge) element.append(badge);
     element.append(title, cue);
     host.append(element);
