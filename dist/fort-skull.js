@@ -1,20 +1,20 @@
 // Sea-of-Thieves iconic Skull Fort cloud beacon: soft billowing cumulus silhouette
 // with glowing eyes that turn stormy crimson when the ship sails near.
 export function createFortSkull(T, scene, fort) {
-  const ivory = new T.Color(0xfffaf0);
-  const storm = new T.Color(0x2a2c38);
-  const green = new T.Color(0x5dff9b);
-  const red = new T.Color(0xff4238);
+  const ivory = new T.Color(0xe8eff2);
+  const storm = new T.Color(0x222c36);
+  const green = new T.Color(0x7bc4b8);
+  const red = new T.Color(0xd66b52);
 
   const uniforms = {
     time: { value: 0 },
     cloud: { value: ivory.clone() },
-    shadowTint: { value: new T.Color(0x7caac2) },
+    shadowTint: { value: new T.Color(0x7d929e) },
     eye: { value: green.clone() }
   };
 
-  const dayShadow = new T.Color(0x7aaec4);
-  const stormShadow = new T.Color(0x131520);
+  const dayShadow = new T.Color(0x7d929e);
+  const stormShadow = new T.Color(0x131a22);
 
   const material = new T.ShaderMaterial({
     uniforms,

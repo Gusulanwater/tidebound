@@ -128,11 +128,11 @@ export function makeWorld(THREE, scene) {
     last.forEach((p, i) => tri(p, [x + tilt * rx * 0.18, y + h * 1.06, z], last[(i + 1) % n], tint, 1.08));
   }
 
-  // Cute round chibi puff-bushes (smooth spheres with sunlit painterly foliage shader!)
+  // Nordic mossy boreal bushes (muted spruce & sage palette)
   const bushGeo = new THREE.SphereGeometry(1, 16, 12);
-  const bushMats = [0x46b35d, 0x5bc666, 0x77d260, 0x37a05d].map(hex => createFoliageMaterial(THREE, hex));
+  const bushMats = [0x466355, 0x577362, 0x3a544a, 0x677f6d].map(hex => createFoliageMaterial(THREE, hex));
   const coconutGeo = new THREE.SphereGeometry(0.32, 8, 6);
-  const coconutMat = new THREE.MeshStandardMaterial({ color: 0x6b4328, roughness: 0.75 });
+  const coconutMat = new THREE.MeshStandardMaterial({ color: 0x5d4c3e, roughness: 0.82 });
 
   function addBush(lx, ly, lz, radius, matIndex) {
     const m = new THREE.Mesh(bushGeo, bushMats[matIndex % bushMats.length]);
@@ -149,7 +149,7 @@ export function makeWorld(THREE, scene) {
     for (let i = 0; i < 7; i++) {
       const t = i / 7;
       const s = (i + 1) / 7;
-      ringPole(point(t), point(s), h * (0.048 - 0.019 * t), h * (0.043 - 0.019 * s), i % 2 ? '#a97442' : '#be8a54', 8);
+      ringPole(point(t), point(s), h * (0.048 - 0.019 * t), h * (0.043 - 0.019 * s), i % 2 ? '#7b6856' : '#8d7a66', 8);
     }
     const head = point(1);
     // Cute cluster of 3 coconuts tucked beneath the fronds
@@ -168,7 +168,7 @@ export function makeWorld(THREE, scene) {
       const length = h * range(0.52, 0.84);
       const lift = h * range(0.14, 0.28);
       const droop = h * range(0.14, 0.30);
-      const color = ['#2ab573', '#49c25b', '#7ad156', '#3ac26d', '#22a66e'][f % 5];
+      const color = ['#3b5e52', '#4c6d5c', '#5d7b66', '#35554c', '#446558'][f % 5];
       const at = (t, side) => {
         const width = Math.pow(Math.sin(Math.PI * t), 0.7) * length * 0.17 * side;
         return [
@@ -204,10 +204,10 @@ export function makeWorld(THREE, scene) {
     const grass = ring(0.70, 1.44);
     const middle = ring(0.36, 1.74);
 
-    // Bright sunny Caribbean cream sand & fresh spring grass
-    join(reef, beach, '#f3d997', 0.03);
-    join(beach, sand, '#ffe6a3', 0.03);
-    join(sand, grass, '#a8d465', 0.04);
+    // Pale Nordic quartz-pebble shore & muted boreal coastal moss
+    join(reef, beach, '#c5c2b8', 0.03);
+    join(beach, sand, '#d6d2c7', 0.03);
+    join(sand, grass, '#778c73', 0.04);
     join(grass, middle, '#6ac460', 0.05);
     middle.forEach((p, i) => tri(p, [cx, 1.78, cz], middle[(i + 1) % n], '#5fba5a', range(0.97, 1.04)));
   }
@@ -905,9 +905,9 @@ export function makeWorld(THREE, scene) {
   scene.add(land);
   scene.add(accents);
 
-  // Unified bright turquoise-mist horizon matching sky dome & ocean fog
-  const horizonHex = 0x9ee3f0;
-  scene.fog = new THREE.Fog(horizonHex, 72, 270);
+  // Unified cool Nordic silver-mist horizon matching sky dome & ocean fog
+  const horizonHex = 0xc8d6dc;
+  scene.fog = new THREE.Fog(horizonHex, 68, 255);
   scene.background = new THREE.Color(horizonHex);
 
   const skyUniforms = {
@@ -956,30 +956,30 @@ export function makeWorld(THREE, scene) {
           vec3 d = normalize(vRay);
           float y = max(d.y, 0.0);
 
-          // Luminous Ghibli / Sea-of-Thieves tropical afternoon sky
-          vec3 midSky = vec3(0.24, 0.67, 0.89);
-          vec3 zenith = vec3(0.10, 0.44, 0.78);
-          vec3 color = mix(horizonColor, midSky, smoothstep(0.0, 0.34, y));
+          // Crisp Scandinavian coastal fjord sky
+          vec3 midSky = vec3(0.42, 0.55, 0.64);
+          vec3 zenith = vec3(0.19, 0.30, 0.41);
+          vec3 color = mix(horizonColor, midSky, smoothstep(0.0, 0.36, y));
           color = mix(color, zenith, smoothstep(0.32, 0.95, y));
 
-          // Soft fluffy cumulus clouds slowly drifting across the dome
-          vec2 p = d.xz / (y + 0.16) * 1.35 + vec2(3.1 + time * 0.012, -3.8 - time * 0.006);
-          float mass = cloud(p * 0.72);
-          float edge = smoothstep(0.49, 0.58, mass) * smoothstep(0.02, 0.16, y);
-          float lit = smoothstep(0.45, 0.66, cloud(p * 0.72 + vec2(-0.07, 0.11)));
-          vec3 cloudShadow = vec3(0.76, 0.88, 0.94);
-          vec3 cloudBright = vec3(1.0, 0.985, 0.93);
+          // Soft drifting Nordic stratocumulus clouds
+          vec2 p = d.xz / (y + 0.18) * 1.25 + vec2(3.1 + time * 0.008, -3.8 - time * 0.004);
+          float mass = cloud(p * 0.68);
+          float edge = smoothstep(0.50, 0.61, mass) * smoothstep(0.02, 0.18, y);
+          float lit = smoothstep(0.44, 0.66, cloud(p * 0.68 + vec2(-0.08, 0.10)));
+          vec3 cloudShadow = vec3(0.68, 0.75, 0.80);
+          vec3 cloudBright = vec3(0.94, 0.95, 0.96);
           vec3 cloudColor = mix(cloudShadow, cloudBright, lit);
-          color = mix(color, cloudColor, edge * 0.92);
+          color = mix(color, cloudColor, edge * 0.78);
 
-          // Warm golden sun disc + atmospheric glow
-          vec3 sunDir = normalize(vec3(-0.56, 0.48, -0.52));
+          // Low pale champagne Nordic sun disc + misty atmospheric halo
+          vec3 sunDir = normalize(vec3(-0.62, 0.44, -0.65));
           float sunDot = max(dot(d, sunDir), 0.0);
-          color += vec3(0.95, 0.72, 0.36) * pow(sunDot, 10.0) * 0.32;
-          color += vec3(1.0, 0.96, 0.82) * smoothstep(0.996, 0.9992, sunDot) * 0.95;
+          color += vec3(0.92, 0.82, 0.66) * pow(sunDot, 12.0) * 0.28;
+          color += vec3(1.0, 0.96, 0.88) * smoothstep(0.9965, 0.9994, sunDot) * 0.90;
 
-          // Keep horizon band perfectly matched to scene.fog
-          color = mix(horizonColor, color, smoothstep(0.0, 0.075, y));
+          // Seamless misty horizon band matched to scene.fog
+          color = mix(horizonColor, color, smoothstep(0.0, 0.095, y));
 
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>

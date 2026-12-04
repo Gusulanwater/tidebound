@@ -19,9 +19,10 @@ const dialog = byId('sheet');
 const page = byId('page');
 const scene = new THREE.Scene();
 
-// Warm sunny Caribbean diorama lighting rig (key sun + tropical hemisphere + gentle rim fill)
-const sunLight = new THREE.DirectionalLight(0xfff1d4, 2.35);
-sunLight.position.set(-34, 54, -18);
+// Crisp Nordic coastal lighting rig (unified low-angle champagne sun + cool slate hemisphere + fjord rim)
+const sunOffset = new THREE.Vector3(-48, 34, -50);
+const sunLight = new THREE.DirectionalLight(0xffe9c8, 2.15);
+sunLight.position.copy(sunOffset);
 sunLight.castShadow = true;
 Object.assign(sunLight.shadow.camera, {
   left: -52,
@@ -29,17 +30,17 @@ Object.assign(sunLight.shadow.camera, {
   top: 52,
   bottom: -52,
   near: 4,
-  far: 165
+  far: 185
 });
 sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.radius = 2.5;
-sunLight.shadow.normalBias = 0.05;
+sunLight.shadow.radius = 2.8;
+sunLight.shadow.normalBias = 0.045;
 sunLight.shadow.bias = -0.00025;
 
-const rimLight = new THREE.DirectionalLight(0xffcf87, 0.28);
-rimLight.position.set(26, 20, 32);
+const rimLight = new THREE.DirectionalLight(0x9ec0d4, 0.34);
+rimLight.position.set(32, 18, 38);
 
-const hemiLight = new THREE.HemisphereLight(0xaee4ff, 0x1d6878, 0.46);
+const hemiLight = new THREE.HemisphereLight(0xc5dae6, 0x1a2f3e, 0.52);
 scene.add(sunLight, sunLight.target, rimLight, hemiLight);
 
 const world = makeWorld(THREE, scene);
@@ -87,15 +88,15 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 0.98;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   scene.environment = buildEnvironment(THREE, renderer);
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = 0.36;
   byId('world').append(renderer.domElement);
 } catch {
-  byId('world').style.background = 'linear-gradient(#99e0ee, #33a6b0 48%, #0c6278)';
+  byId('world').style.background = 'linear-gradient(#c8d6dc, #6c8ca1 48%, #1d3948)';
 }
 
 const camera = new THREE.PerspectiveCamera(26, 1, 0.15, 760);
@@ -610,8 +611,32 @@ function options() {
   list.firstElementChild?.focus();
 }
 
-byId('options').onclick = options;
-byId('map').onclick = chart;
+const introVeil = byId('intro-veil');
+let introDismissed = !introVeil;
+function dismissIntro() {
+  if (introDismissed) return;
+  introDismissed = true;
+  introVeil?.classList.add('dismissed');
+  introVeil?.setAttribute('aria-hidden', 'true');
+}
+
+function openPortfolio() {
+  dismissIntro();
+  const work = sections.find(s => s.id === 'work');
+  if (work) openSection(work);
+}
+
+byId('hero-sail')?.addEventListener('click', dismissIntro);
+byId('hero-work')?.addEventListener('click', openPortfolio);
+byId('quick-work')?.addEventListener('click', openPortfolio);
+byId('options').onclick = () => {
+  dismissIntro();
+  options();
+};
+byId('map').onclick = () => {
+  dismissIntro();
+  chart();
+};
 byId('close').onclick = () => dialog.close();
 
 page.onclick = e => {
@@ -689,7 +714,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape') {
     e.preventDefault();
     if (!e.repeat) {
-      if (dialog.open) dialog.close();
+      if (!introDismissed) dismissIntro();
+      else if (dialog.open) dialog.close();
       else options();
     }
     return;
@@ -704,6 +730,10 @@ window.addEventListener('keydown', e => {
   }
   if (e.code === 'Space' && !(e.target instanceof HTMLElement && e.target.closest('button,a,input'))) {
     e.preventDefault();
+    if (!introDismissed) {
+      dismissIntro();
+      return;
+    }
     keys.add('Space');
     syncKeyCaps();
     if (!e.repeat) anchor.press(performance.now(), speed, steering());
@@ -711,6 +741,7 @@ window.addEventListener('keydown', e => {
   }
   if (drive.includes(e.code)) {
     e.preventDefault();
+    dismissIntro();
     quietHintSoon();
     if (!e.repeat && anchor.locked() && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
       notify('请先长按空格升锚！');
@@ -720,8 +751,15 @@ window.addEventListener('keydown', e => {
     if (!e.repeat) setSailCommand(e.code);
   }
   if (!e.repeat) {
-    if (e.code === 'KeyM') chart();
+    if (e.code === 'KeyM') {
+      dismissIntro();
+      chart();
+    }
     if (e.code === 'KeyE') {
+      if (!introDismissed) {
+        dismissIntro();
+        return;
+      }
       const cap = keyCapMap.get('KeyE');
       if (cap) {
         cap.classList.add('pressed');
@@ -986,13 +1024,17 @@ function tick(now) {
   anchor.draw(time);
   updateGulls(time);
 
-  // Move sun shadow frustum smoothly with ship
-  sunLight.position.set(x - 34, 54, z - 18);
-  sunLight.target.position.set(x, 0, z);
+  // Texel-snapped sun shadow frustum follows ship without shadow-edge shimmering
+  const shadowTexel = 104 / 2048;
+  const sx = Math.round(x / shadowTexel) * shadowTexel;
+  const sz = Math.round(z / shadowTexel) * shadowTexel;
+  sunLight.position.set(sx + sunOffset.x, sunOffset.y, sz + sunOffset.z);
+  sunLight.target.position.set(sx, 0, sz);
   if (!drag) pan.multiplyScalar(Math.exp(-dt * 2.2));
 
-  // Smooth zoom-in intro on launch
-  const targetRange = (camera.aspect < 0.95 ? 70 : 58) * zoom;
+  // Smooth zoom-in intro once hero veil is dismissed
+  const baseRange = (camera.aspect < 0.95 ? 70 : 58) * zoom;
+  const targetRange = introDismissed ? baseRange : baseRange * 1.24;
   introRange = THREE.MathUtils.damp(introRange, targetRange, 2.8, dt);
   range = introRange;
 
@@ -1029,7 +1071,7 @@ function tick(now) {
   byId('bearing').value = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8] + ' · ' + String(deg).padStart(3, '0') + '°';
 
   const near = nearby();
-  updateLettering(camera, x, z, near, arrival.playing || dialog.open || sankAt !== null || !renderer);
+  updateLettering(camera, x, z, near, !introDismissed || arrival.playing || dialog.open || sankAt !== null || !renderer);
 
   if (!introStarted) startIntro();
   requestAnimationFrame(tick);
