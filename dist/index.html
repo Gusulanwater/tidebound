@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#083f46"><link rel="icon" href="data:,"><title>潮汐群岛 · Tidebound</title><link rel="stylesheet" href="./style.css"></head>
-<body><div id="seascape"><main id="world" aria-label="三桅帆船航行场景"></main><div class="vignette"></div><div id="hull-bar" role="progressbar" aria-label="船体生命值" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div id="island-labels"></div><div id="island-bearing" hidden><i aria-hidden="true"></i><span></span></div>
+<body><audio id="tidebound-audio" src="./sounds/tidebound.mp3" preload="none"></audio><div id="seascape"><main id="world" aria-label="三桅帆船航行场景"></main><div class="vignette"></div><div id="hull-bar" role="progressbar" aria-label="船体生命值" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div id="island-labels"></div><div id="island-bearing" hidden><i aria-hidden="true"></i><span></span></div>
 <header><div class="brand"><span class="rose" aria-hidden="true">✥</span><div><b>TIDEBOUND</b><small>潮 汐 群 岛</small></div></div></header>
 <nav class="edge-tabs" aria-label="航行快捷入口">
 <button id="options" aria-label="选项" aria-keyshortcuts="Escape" aria-haspopup="dialog" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>选项 · Esc</span></button>
@@ -8,6 +8,11 @@
 <div class="compass" aria-label="船头朝向"><span>▲ N</span><output id="bearing">N · 000°</output><small id="anchor-status"></small></div>
 <span class="south" aria-hidden="true">S ▼</span>
 </div>
+<div id="deck-music" role="group" aria-label="甲板音乐控制">
+<button id="deck-note" type="button" aria-label="开启背景音乐" aria-controls="deck-music-tools"><span aria-hidden="true">♪</span></button>
+<div id="deck-music-tools"><button type="button" data-prev aria-label="上一首" title="上一首">│◀</button><button type="button" data-next aria-label="下一首" title="下一首">▶│</button><input type="range" min="0" max="100" step="1" value="26" data-volume aria-label="背景音乐音量" title="背景音乐音量"></div>
+</div>
+<aside id="music-notice" role="status" aria-live="polite" hidden><small>正在播放</small><strong></strong><i aria-hidden="true"></i></aside>
 <output id="reward-notice" hidden aria-live="polite"></output>
 <aside id="first-sail" aria-label="航行操作提示" hidden>
 <span class="desktop-hint"><kbd>W</kbd> 扬帆　<kbd>S</kbd> 收帆　<kbd>A</kbd><kbd>D</kbd> 掌舵　<kbd>E</kbd> 靠岸</span>

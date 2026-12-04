@@ -1,3 +1,5 @@
+import {createArrival} from './island-arrival.js';
+import {setupMusic} from './music.js';
 import {createSalvage} from './salvage.js';
 import {anchorAudio} from './anchor-audio.js';
 import {makeAnchor} from './anchor.js';
@@ -25,6 +27,7 @@ const world=makeWorld(THREE,scene), islands=world.islands;
 const updateGulls=createGulls(THREE,scene,islands);
 const ship=makeShip(THREE); scene.add(ship);
 const broadside=makeBroadside(THREE,scene,ship,world);
+const bindMusicPlayer=setupMusic(byId('tidebound-audio'));
 const deckAudio=anchorAudio();
 window.addEventListener('keydown',()=>deckAudio.arm(),{capture:true});
 window.addEventListener('pointerdown',()=>deckAudio.arm(),{capture:true});
@@ -45,7 +48,7 @@ const tales=[
  ['BEACON CAPE','守灯人的夜班','岬角最先迎来海风。天色一暗，守灯人便合上塔门，让灯光越过礁石，替归船标出最后一段航路。','灯塔日志','从岬角回望，可以把群岛的海岸线连成一张完整的航图。'],
  ['CINDER ISLE','尚有余温的山口','一道橙红的熔岩从豁开的山口蜿蜒下来。鞋底踩过黑色浮石时，能听见轻轻的碎裂声。','船匠的记号','从珊瑚港向西南航行，先看见暗紫色山脊，再看见岩壁上的火线。'],
  ['WHALEBONE SHOAL','白骨拱廊','一列鲸肋从沙中探出，像一艘倒扣的船。退潮后，肋骨之间就成了一条遮阳的小路。','拾潮笔记','灯塔岬以西的南部浅滩藏着一只旧木箱，铜边已被海风磨亮。'],
- ['ASTROLABE CAY','守星人的铜镜','青铜镜筒探出蓝绿色的圆顶。天文学家曾从这里测量星高，把偏航的船带回群岛。','观星手记','从沉船湾驶向西北，绕过北部浅礁，就能看见山顶望远镜的金色边缘。'],
+ ['ASTROLABE CAY','守星人的铜镜','青铜镜筒探出蓝绿色的圆顶。天文学家曾从这里测量星高，把偏航的船带回群岛。','观星手记','从沉船湾驶向东南，绕过浅礁，就能看见山顶望远镜的金色边缘。'],
  ['PIPER SHOAL','风里的帆翼','磨坊用退役商船的帆布做翼。风经过礁沟时，这些布翼就像一支展开的船队。','船长笔记','珊瑚港往西北航行，西北浅洲上的四翼磨坊就是风笛洲。'],
  ['SALTGLASS ISLE','盐光','淡青色的晶簇从礁石上长出来。旧日盐工把最亮的一支留给从沉船湾归来的船员认路。','航路笔记','从灯塔岬沿东北航线驶过浅滩，盐晶岛在东部海湾等你。']
 ];
@@ -128,7 +131,8 @@ function save(){try{localStorage.setItem('tidebound-v1',JSON.stringify({target,v
 if(saved.hull===0)save();
 const distance=i=>Math.hypot(x-islands[i].x,z-islands[i].z);
 function nearby(){return islands.findIndex((p,i)=>distance(i)<=p.r+10)}
-function show(html){anchor.release();broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
+function show(html,detail=false){if(arrival.playing)arrival.cancel();if(!detail)dialog.querySelector('.page-location')?.remove();anchor.release();broadside.cancel();page.innerHTML=html;if(!dialog.open)dialog.showModal();keys.clear()}
+const arrival=createArrival(THREE,scene,world,byId('seascape'));
 const updateLettering=createIslandLettering(islands,byId('island-labels'),dock,byId('island-bearing'));
 const mountChart=makeChart(world.land,islands,world.fort);
 function chart(){
@@ -186,37 +190,49 @@ function collection(warehouse=false){
 }
 function dock(){
  const i=nearby();
- if(i<0)return;
- stopShip();visit.add(i);if(visit.size===islands.length)award('atlas');save();
+ if(i<0||arrival.playing||sankAt!==null)return;
+ stopShip();keys.clear();broadside.cancel();visit.add(i);if(visit.size===islands.length)award('atlas');save();
+ const finish=()=>{
+   openDockPage(i);
+   if(dialog.open&&!reduced)dialog.querySelector('article').animate(
+     [{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],
+     {duration:320,easing:'ease-out'}
+   );
+ };
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(renderer)arrival.start(islands[i],finish,camera,focus,reduced);
+ else finish();
+}
+function openDockPage(i){
  if(islands[i].facility){collection(true);return}
  const section=sectionForIsland(islands[i].name);
  if(section)openSection(section,i);
  else islandLog(i);
 }
-function addPageBar(label, index, entries, openPage) {
- const bar=document.createElement('nav');
- bar.className='page-location';
- bar.setAttribute('aria-label','当前页面与翻页');
- const position=document.createElement('span');
- position.setAttribute('aria-live','polite');
- position.textContent=label+'　·　'+(index+1)+' / '+entries.length;
- function arrow(step) {
-   const button=document.createElement('button');
-   button.type='button';
-   button.textContent=step<0?'‹':'›';
-   button.setAttribute('aria-label',step<0?'上一页':'下一页');
-   const next=index+step;
-   button.disabled=next<0||next>=entries.length;
-   button.onclick=()=>openPage(next);
-   return button;
+function addPageBar(index, names, openPage) {
+ let bar=dialog.querySelector('.page-location');
+ if(!bar){
+   bar=document.createElement('nav');
+   bar.className='page-location';
+   bar.setAttribute('aria-label','详情翻页');
+   bar.innerHTML='<button type="button"></button><span aria-live="polite"></span><button type="button"></button>';
+   dialog.append(bar);
  }
- bar.append(arrow(-1),position,arrow(1));
- page.append(bar);
+ bar.querySelector('span').textContent=(index+1)+' / '+names.length;
+ const buttons=bar.querySelectorAll('button');
+ for(const [side,button] of buttons.entries()){
+   const next=index+(side===0?-1:1);
+   const name=names[next];
+   button.disabled=!name;
+   button.textContent=name?(side===0?'‹  '+name:name+'  ›'):'';
+   button.setAttribute('aria-label',(side===0?'上一页':'下一页')+(name?'，'+name:''));
+   button.onclick=name?()=>openPage(next):null;
+ }
 }
 function openSection(section,islandIndex){
  if(section.url){window.location.assign(section.url);return}
  const fromIsland=islandIndex!==undefined;
- show('<div class="eyebrow"></div><h2 tabindex="-1"></h2><p class="personal-copy"></p><div class="section-actions"></div>');
+ show('<div class="eyebrow"></div><h2 tabindex="-1"></h2><p class="personal-copy"></p><div class="section-actions"></div>',true);
  page.querySelector('.eyebrow').textContent=section.island;
  page.querySelector('h2').textContent=section.title;
  page.querySelector('.personal-copy').textContent=section.text;
@@ -225,11 +241,11 @@ function openSection(section,islandIndex){
    actions.innerHTML='<button class="menu-guide">查看岛屿日志</button>　<button class="action" data-leave>返回甲板</button>';
    actions.firstElementChild.onclick=()=>islandLog(islandIndex);
  }else actions.innerHTML='<button class="menu-guide" data-options>返回选项</button>';
- addPageBar(section.island+' · '+section.title,sections.indexOf(section),sections,next=>openSection(sections[next]));
+ addPageBar(sections.indexOf(section),sections.map(item=>item.title),next=>openSection(sections[next]));
  page.querySelector('h2').focus();
 }
-function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>');
- addPageBar(islands[i].name+' · 岛屿日志',i,islands,islandLog);
+function islandLog(i){const t=tales[i];show('<div class="eyebrow">'+t[0]+'</div><h2>'+islands[i].name+'</h2><h3>'+t[1]+'</h3><p>'+t[2]+'</p><h3>'+t[3]+'</h3><p>'+t[4]+'</p><button class="action" data-leave>返回甲板</button>',true);
+ addPageBar(i,islands.map(item=>item.name),islandLog);
  const heading=page.querySelector('h2');heading.tabIndex=-1;heading.focus();
 }
 function guide(){show('<div class="eyebrow">SAILING GUIDE</div><h2>掌舵指南</h2><p>按一下 W，一秒扬满帆并达到最高航速；按一下 S，一秒收尽帆并停船。用 A、D 左右转舵，按住鼠标右键拖动查看周围，滚轮可调整远近。</p><p>按空格，锚链在半秒内放尽；转舵中抛锚可急转。再次按住空格三秒升锚，提前松开会重新落锚。</p><p>指针精准指在漂流木箱或木桶上，左键发射钩枪。每舷从正前方向外转 120°，钩索最长 50 米；收回的物资可在选项里查看。</p><p>鼠标移至船的一侧，按住左键预览弹道，松开四炮齐射。</p><p>按 M 展开航海图，点击岛屿可快速抵达锚地。到达近岸时按 E 探索岛屿，记录会保存在本浏览器。</p><button class="action" data-leave>回到海上</button>')}
@@ -240,7 +256,8 @@ function openHold(){
  repair.onclick=()=>{if(stock['木料']<1||hull>=maxHull||sankAt!==null)return;stock['木料']--;hull=Math.min(maxHull,hull+repairAmount);save();openHold()};
 }
 function options(){
- show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><button class="menu-guide" data-guide>航行指南</button>');
+ show('<div class="eyebrow">TIDEBOUND</div><h2>选项</h2><nav class="option-list" aria-label="个人网站栏目"></nav><div id="music-player" role="group" aria-label="背景音乐"><span><small>背景音乐</small><strong id="music-track"></strong></span><button type="button" data-prev aria-label="上一首" title="上一首">│◀</button><button type="button" id="tidebound-toggle"></button><button type="button" data-next aria-label="下一首" title="下一首">▶│</button><input type="range" min="0" max="100" step="1" data-volume aria-label="背景音乐音量"><button type="button" data-mute aria-label="静音">静音</button></div><span id="tidebound-status" role="status"></span> <button class="menu-guide" data-guide>航行指南</button>');
+ bindMusicPlayer(byId('music-player'));
  const list=page.querySelector('.option-list');
  for(const section of sections){
    const item=document.createElement('button');
@@ -257,11 +274,13 @@ function options(){
 byId('options').onclick=options;
 byId('map').onclick=chart;byId('close').onclick=()=>dialog.close();
 page.onclick=e=>{if(e.target.closest('[data-options]')){options();return}if(e.target.closest('[data-guide]')){guide();return}const route=e.target.closest('[data-route]');if(route){target=Number(route.dataset.route);const port=islands[target];x=port.x+port.r+5;z=port.z;heading=Math.PI/2;blastDrift.set(0,0);salvage.cancel();anchor.reset();stopShip();pan.set(0,0);focus.set(x,2,z);save();dialog.close();if(!renderer)dock()}else if(e.target.closest('[data-leave]'))dialog.close()};
+dialog.addEventListener('close',()=>{if(!dialog.open&&!arrival.playing)arrival.cancel()});
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const drive=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 window.addEventListener('keydown',e=>{if(sankAt!==null)return;if(e.code==='Escape'){
  e.preventDefault();if(!e.repeat){if(dialog.open)dialog.close();else options()}return;
-}if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(e.code==='Space'&&!(e.target instanceof HTMLElement&&e.target.closest('button,a,input'))){
+}if(arrival.playing)return;
+if(dialog.open){if(e.code==='KeyM'&&!e.repeat){if(page.querySelector('.atlas'))dialog.close();else chart()}return}if(e.code==='Space'&&!(e.target instanceof HTMLElement&&e.target.closest('button,a,input'))){
  e.preventDefault();if(!e.repeat)anchor.press(performance.now(),speed,steering());return;
 }if(drive.includes(e.code)){e.preventDefault();if(!e.repeat&&anchor.locked()&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))notify('请先升锚！');keys.add(e.code);if(!e.repeat)setSailCommand(e.code)}if(!e.repeat){if(e.code==='KeyM')chart();if(e.code==='KeyE')dock()}});
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')anchor.release()});
@@ -278,20 +297,34 @@ if(canvas){
    for(const code of ['KeyA','KeyD','KeyW','KeyS'])keys.delete(code);
  }
  canvas.oncontextmenu=e=>e.preventDefault();
+ const islandRay=new THREE.Raycaster();
+ const pointer=new THREE.Vector2();
+ function pointsAtDock(e){
+   const i=nearby();
+   if(i<0)return false;
+   const rect=canvas.getBoundingClientRect();
+   pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
+   islandRay.setFromCamera(pointer,camera);
+   const hit=islandRay.intersectObject(world.land,false)[0];
+   const port=islands[i];
+   return !!hit&&Math.hypot(hit.point.x-port.x,hit.point.z-port.z)<port.r*1.12;
+ }
+ let dockPress=null;
  canvas.onpointerdown=e=>{
-   if(active!==null)return;
+   if(active!==null||arrival.playing)return;
    active=e.pointerId;canvas.setPointerCapture(active);
    if(e.button===0){
      const target=salvage.pick(e,canvas,camera);
      if(target){hookGesture=true;broadside.cancel();const msg=salvage.cast(target);if(msg)notify(msg);return}
    }
+   if(e.button===0&&pointsAtDock(e)){dockPress={x:e.clientX,y:e.clientY};return}
    if(e.pointerType==='touch'){touchStart={x:e.clientX,y:e.clientY};return}
    if(e.button===0){broadside.locate(e,canvas);broadside.press()}
    else drag={x:e.clientX,y:e.clientY};
  };
  canvas.onpointermove=e=>{
    if(active!==null&&e.pointerId!==active)return;
-   if(hookGesture)return;
+   if(hookGesture||dockPress)return;
    if(e.pointerType!=='touch'&&active===null)canvas.style.cursor=salvage.pick(e,canvas,camera)?'crosshair':'';
    if(touchStart){
      const dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;
@@ -310,15 +343,19 @@ if(canvas){
  };
  canvas.onpointerup=e=>{
    if(active!==e.pointerId)return;
+   if(dockPress){
+     const click=Math.hypot(e.clientX-dockPress.x,e.clientY-dockPress.y)<9;
+     dockPress=null;active=null;if(click)dock();return;
+   }
    if(hookGesture){hookGesture=false;active=null;return}
    if(touchStart){endTouch();active=null;return}
    if(!drag&&!dialog.open){broadside.locate(e,canvas);broadside.release(camera)}
    active=null;drag=null;
  };
- canvas.onlostpointercapture=()=>{hookGesture=false;endTouch();if(active!==null)broadside.cancel();active=null;drag=null};
+ canvas.onlostpointercapture=()=>{dockPress=null;hookGesture=false;endTouch();if(active!==null)broadside.cancel();active=null;drag=null};
  canvas.onpointerleave=()=>broadside.leave();
  window.addEventListener('blur',()=>broadside.cancel());
- canvas.onwheel=e=>{e.preventDefault();zoom=THREE.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.08,.72,1.4)};
+ canvas.onwheel=e=>{e.preventDefault();if(arrival.locked)return;zoom=THREE.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.08,.72,1.4)};
 }
 function resize(){
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -353,7 +390,7 @@ function tick(now){
  const elapsed=last?(now-last)/1000:0;
  const dt=Math.min(elapsed,.05);last=now;time+=dt;
  let turn=0;
- if(!dialog.open&&sankAt===null){
+ if(!dialog.open&&!arrival.playing&&sankAt===null){
  const brake=anchor.step(now,dt);
  turn=steering()*1.22;
  const delta=sailTarget-sailSet;
@@ -418,13 +455,15 @@ function tick(now){
  scene.fog.near=Math.max(1,viewDistance-16);
  scene.fog.far=viewDistance+160;
  camera.position.copy(focus).add(offset);camera.lookAt(focus);
+ if(sankAt!==null)arrival.cancel();
+ arrival.frame(now,camera,focus);
  camera.updateMatrixWorld();broadside.tick(camera,time,dt);
  salvage.tick(time,dialog.open||sankAt!==null?0:dt);world.update(time,x,z,heading,speed);renderer?.render(scene,camera);
  drawHealth();
  const deg=((Math.round(-heading*180/Math.PI)%360)+360)%360;
  byId('bearing').value=['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' · '+String(deg).padStart(3,'0')+'°';
  const near=nearby();
- updateLettering(camera,x,z,near,dialog.open||sankAt!==null||!renderer);
+ updateLettering(camera,x,z,near,arrival.playing||dialog.open||sankAt!==null||!renderer);
  if(!introStarted)startIntro();
  requestAnimationFrame(tick)
 }

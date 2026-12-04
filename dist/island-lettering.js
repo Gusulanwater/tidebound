@@ -1,22 +1,25 @@
 import {Vector3, MathUtils} from './vendor/three.module.js';
-import {sectionForIsland} from './personal.js';
 
 export function createIslandLettering(islands,host,dock,indicator){
   const labels=[];
   for(const [index,island] of islands.entries()){
-    const section=sectionForIsland(island.name);
+
 
     const element=document.createElement('button');
     element.className='island-lettering';
     element.hidden=true;
     element.onclick=dock;
     const title=document.createElement('span');
-    title.textContent=section?.title??island.facility??island.name;
+    title.textContent=island.name;
+    const cue=document.createElement('span');
+    cue.className='dock-cue';
+    cue.textContent='靠岸探索';
+    element.setAttribute('aria-label','靠岸探索 · '+island.name);
     const hint=document.createElement('kbd');
     hint.textContent='E';
-    element.append(title,hint);
+    element.append(title,cue,hint);
     host.append(element);
-    labels.push({index,island,element,hint,section});
+    labels.push({index,island,element,hint,title,cue,entered:null});
   }
   const point=new Vector3(),origin=new Vector3(),destination=new Vector3();
   const needle=indicator.querySelector('i'),name=indicator.querySelector('span');
@@ -47,15 +50,24 @@ export function createIslandLettering(islands,host,dock,indicator){
   return (camera,x,z,near,paused)=>{
     const width=host.clientWidth,height=host.clientHeight;
     updateBearing(camera,x,z,width,height,paused);
-    for(const {index,island,element,hint,section} of labels){
-      const distance=Math.hypot(x-island.x,z-island.z);
-      const strength=1-MathUtils.smoothstep(distance,island.r+12,island.r+36);
-      // Anchor over the front half of the island so its title stays near the shoreline.
+    const now=performance.now();
+    for(const label of labels){
+      const {index,island,element,hint,title,cue}=label;
+      const shore=Math.hypot(x-island.x,z-island.z)-island.r;
+      if(shore>32)label.entered=null;
       point.set(island.x,4.8,island.z+island.r*.42).project(camera);
-      const visible=(section||island.facility||index===near)&&!paused&&strength>.01&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1;
-      element.hidden=!visible;
-      element.disabled=index!==near;
-      if(!visible)continue;
+      const inView=!paused&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1;
+      if(inView&&shore<25&&label.entered===null)label.entered=now;
+      const age=label.entered===null?Infinity:now-label.entered;
+      const arriving=age<3400;
+      const canDock=index===near;
+      element.hidden=!inView||(!arriving&&!canDock);
+      element.disabled=!canDock;
+      if(element.hidden)continue;
+      const strength=1-MathUtils.smoothstep(shore,12,36);
+      title.hidden=!arriving;
+      title.style.opacity=String(1-MathUtils.smoothstep(age,2600,3400));
+      cue.hidden=arriving||!canDock;
       element.style.left=(point.x+1)*50+'%';
       element.style.top=(1-point.y)*50+'%';
       element.style.opacity=String(strength);

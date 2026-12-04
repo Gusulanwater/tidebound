@@ -4,11 +4,11 @@ import {createSea} from './sea.js';
 export function makeWorld(THREE, scene) {
   const islands = [
     { x: -32, z: -38, r: 8.4, name: '珊瑚港' },
-    { x: 45, z: -52, r: 8.8, name: '沉船湾' },
+    { x: 4, z: -77, r: 8.8, name: '沉船湾' },
     { x: 55, z: 20, r: 8.2, name: '灯塔岬' },
     { x: -71, z: 10, r: 9.2, name: '余烬岛', facility: '皮肤仓库' },
     { x: -4, z: 39, r: 9, name: '鲸骨滩' },
-    { x: 4, z: -77, r: 8, name: '星盘屿' },
+    { x: 45, z: -52, r: 8, name: '星盘屿' },
     { x:-74,z:-66,r:8.3,name:'风笛洲' },
     { x:79,z:-15,r:8.6,name:'盐晶岛' }
   ];
@@ -20,6 +20,10 @@ export function makeWorld(THREE, scene) {
   const plus = (a,b) => a.map((v,i) => v+b[i]);
   const mix = (a,b,f) => a.map((v,i) => v+(b[i]-v)*f);
   const positions = [], colors = [];
+  const joints=new Map();
+  function recordJoint(name,start,x,y,z,axis){
+    joints.set(name,{start,end:positions.length,pivot:new THREE.Vector3(x*2,y*2,z*2),axis});
+  }
   function tri(a,b,c,tint,shade=1) {
     positions.push(...a,...b,...c);
     const col = new THREE.Color(tint).multiplyScalar(shade);
@@ -177,7 +181,9 @@ export function makeWorld(THREE, scene) {
       ringPole([x-1.65+side*.97,-.45,z+3.8+j*1.96],[x-1.65+side*.97,1.14,z+3.8+j*1.96],.13,.12,'#795330');
     const left=[x-2.62,4.45,z+7.65],right=[x+3.7,4.68,z+2.0];
     for(const p of [left,right])ringPole([p[0],.70,p[2]],p,.13,.093,'#815635',7);
+    const flagsStart=positions.length;
     flagLine(left,right,.76,7);
+    recordJoint("珊瑚港",flagsStart,...left,"x");
     const lp=[left[0]-.47,left[1]-.09,left[2]];
     ringPole(left,lp,.082,.077,'#755039',5);
     ringPole(lp,plus(lp,[0,-.34,0]),.035,.035,'#4e4744',5);
@@ -245,11 +251,13 @@ export function makeWorld(THREE, scene) {
     ringPole(t(-5.42,4.75,.61),t(-.40,5.27,.6),.16,.12,'#80563a');
     const hems=[3.18,2.86,3.33,2.49,2.84,2.62];
     const panel=(i,top)=>t(-5.21+i*.90,top?4.77+i*.083:hems[i],top?.63:1.04);
+    const sailStart=positions.length;
     for(let i=0;i<5;i++){
       const mid=t(-4.79+i*.90,(hems[i]+hems[i+1])*.5-.31,1.08);
       quad(panel(i,true),panel(i+1,true),panel(i+1,false),panel(i,false),i%2?'#ecd09b':'#f5dba7');
       tri(panel(i,false),panel(i+1,false),mid,'#e5c28e');
     }
+    recordJoint("沉船湾",sailStart,...t(0,5,.63),"x");
     tri(t(-3.35,6.62,.78),t(-5.07,6.55,.61),t(-3.17,6.04,.75),'#93554b');
   }
   function wreckIsland(x,z) {
@@ -315,10 +323,12 @@ export function makeWorld(THREE, scene) {
       ringPole(plus(center,[0,radius*Math.sin(a),0]),plus(center,[0,radius*Math.sin(b),0]),
         radius*Math.cos(a),Math.max(.05,radius*Math.cos(b)),['#347e88','#3e9697','#60aaa3'][i],12);
     }
+    const telescopeStart=positions.length;
     // An oversized brass telescope gives the dome a recognizable silhouette.
     ringPole([x+.1,5.7,z],[x+3.55,8.05,z+.6],.36,.61,'#c79a54',10);
     ringPole([x+3.32,7.9,z+.56],[x+3.64,8.12,z+.63],.7,.7,'#f4cc78',10);
     ringPole([x+3.64,8.12,z+.63],[x+3.68,8.15,z+.64],.51,.51,'#254665',10);
+    recordJoint("星盘屿",telescopeStart,x+.1,5.7,z,"y");
     block(x,2.2,z+2.74,.92,1.65,.32,'#263d51');
     for(let i=0;i<4;i++)block(x,1.08+i*.24,z+4.78-i*.43,1.65,.25,.53,'#c1ab86');
   }
@@ -339,12 +349,14 @@ export function makeWorld(THREE, scene) {
     if(k===6){
       ringPole([x,1,z],[x,6,z],1.75,.96,'#b97c51',9);
       ringPole([x,6,z],[x,7.45,z],1.62,.10,'#678f82',8);
+      const bladesStart=positions.length;
       for(let j=0;j<4;j++){
         const a=j*Math.PI/2+.34;
         const blade=(r,w)=>[x+Math.cos(a)*r-Math.sin(a)*w,5.3+Math.sin(a)*r+Math.cos(a)*w,z+1.32];
         quad(blade(.38,0),blade(3.5,0),blade(3.3,.86),blade(1,.62),'#fff0c9');
         ringPole(blade(0,0),blade(3.66,0),.09,.06,'#6d4b35',7);
       }
+      recordJoint("风笛洲",bladesStart,x,5.3,z+1.32,"z");
     }
     if(k===7){
       for(const [dx,dz,h,r] of [[0,0,6,1.4],[-1.9,-.8,3.7,.92],[2,.3,4.5,1],[-3,2,2.4,.69],[3,2,2.1,.62]]){
@@ -472,5 +484,5 @@ export function makeWorld(THREE, scene) {
   function update(t,x,z,heading,speed){
     sea.update(t,x,z,heading,speed);updateSkull(t,x,z);
   }
-  return {islands,shores,fort,land,update,height:sea.height};
+  return {islands,shores,fort,land,joints,update,height:sea.height};
 }
