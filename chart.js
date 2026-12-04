@@ -20,17 +20,17 @@ function drawAtlas(canvas, land, islands, fort) {
   canvas.height = bounds.height * scale;
   ctx.setTransform(scale, 0, 0, scale, -bounds.left * scale, -bounds.top * scale);
 
-  // Luminous watercolor parchment-turquoise sea wash
+  // Pale Scandinavian hydrographic mist-slate sea wash
   const wash = ctx.createRadialGradient(0, -16, 10, 0, -16, 138);
-  wash.addColorStop(0, '#c8f1f3');
-  wash.addColorStop(0.58, '#9fdde6');
-  wash.addColorStop(1, '#79c2d6');
+  wash.addColorStop(0, '#e3ebee');
+  wash.addColorStop(0.58, '#d0dce1');
+  wash.addColorStop(1, '#bccbd3');
   ctx.fillStyle = wash;
   ctx.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
 
-  // Subtle latitude/longitude chart lines
-  ctx.lineWidth = 0.14;
-  ctx.strokeStyle = 'rgba(20, 74, 96, 0.14)';
+  // Fine architectural latitude/longitude chart lines
+  ctx.lineWidth = 0.12;
+  ctx.strokeStyle = 'rgba(24, 44, 58, 0.11)';
   for (let x = -100; x <= 100; x += 15) {
     ctx.beginPath();
     ctx.moveTo(x, -93);
@@ -44,27 +44,26 @@ function drawAtlas(canvas, land, islands, fort) {
     ctx.stroke();
   }
 
-  // Playful little cartoon wave doodles across open water
+  // Minimalist hydrographic wave hairlines
   let seed = 27;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-  ctx.lineWidth = 0.28;
+  ctx.strokeStyle = 'rgba(24, 44, 58, 0.10)';
+  ctx.lineWidth = 0.18;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 88; i++) {
     const x = -98 + random() * 196;
     const z = -88 + random() * 148;
     ctx.beginPath();
     ctx.moveTo(x, z);
-    ctx.quadraticCurveTo(x + 0.9, z - 0.55, x + 1.8, z);
-    ctx.quadraticCurveTo(x + 2.7, z - 0.55, x + 3.6, z);
+    ctx.quadraticCurveTo(x + 1.1, z - 0.35, x + 2.2, z);
     ctx.stroke();
   }
 
-  // Rhumb lines radiating from decorative compass rose
+  // Rhumb lines radiating from minimalist compass rose
   const cx = -78;
   const cz = 36;
-  ctx.strokeStyle = 'rgba(20, 74, 96, 0.12)';
-  ctx.lineWidth = 0.15;
+  ctx.strokeStyle = 'rgba(24, 44, 58, 0.09)';
+  ctx.lineWidth = 0.12;
   for (let k = 0; k < 16; k++) {
     const a = (k * Math.PI) / 8;
     ctx.beginPath();
@@ -73,7 +72,7 @@ function drawAtlas(canvas, land, islands, fort) {
     ctx.stroke();
   }
 
-  // Crisp shallow turquoise lagoon rings around every island
+  // Delicate bathymetric contour rings around every island
   for (const p of islands) {
     const x = p.x / 2;
     const z = p.z / 2;
@@ -88,17 +87,17 @@ function drawAtlas(canvas, land, islands, fort) {
         if (n === 0) ctx.moveTo(px, pz);
         else ctx.lineTo(px, pz);
       }
-      ctx.fillStyle = idx === 2 ? 'rgba(255, 255, 255, 0.32)' : 'rgba(122, 232, 220, 0.24)';
+      ctx.fillStyle = idx === 2 ? 'rgba(245, 248, 249, 0.42)' : 'rgba(130, 164, 174, 0.14)';
       ctx.fill();
-      ctx.strokeStyle = idx === 2 ? 'rgba(255, 255, 255, 0.65)' : 'rgba(24, 114, 130, 0.24)';
-      ctx.lineWidth = idx === 2 ? 0.28 : 0.18;
+      ctx.strokeStyle = idx === 2 ? 'rgba(24, 44, 58, 0.24)' : 'rgba(24, 44, 58, 0.13)';
+      ctx.lineWidth = idx === 2 ? 0.22 : 0.14;
       ctx.stroke();
     }
   }
 
-  // Stylized nautical compass rose
-  ctx.strokeStyle = '#184b61';
-  ctx.lineWidth = 0.28;
+  // Refined Nordic compass rose
+  ctx.strokeStyle = '#243c4c';
+  ctx.lineWidth = 0.22;
   for (const radius of [6.4, 7.2]) {
     ctx.beginPath();
     ctx.arc(cx, cz, radius, 0, Math.PI * 2);
@@ -112,15 +111,15 @@ function drawAtlas(canvas, land, islands, fort) {
       ctx.beginPath();
       ctx.moveTo(cx, cz);
       ctx.lineTo(...tip);
-      ctx.lineTo(cx + sign * Math.sin(a) * 1.15, cz - sign * Math.cos(a) * 1.15);
+      ctx.lineTo(cx + sign * Math.sin(a) * 1.05, cz - sign * Math.cos(a) * 1.05);
       ctx.closePath();
-      ctx.fillStyle = sign < 0 ? (k === 0 ? '#e65848' : '#184b61') : '#fff6dc';
+      ctx.fillStyle = sign < 0 ? (k === 0 ? '#a85a4c' : '#243c4c') : '#f4f7f8';
       ctx.fill();
       ctx.stroke();
     }
   }
-  ctx.fillStyle = '#143c4e';
-  ctx.font = 'bold 3.1px system-ui, sans-serif';
+  ctx.fillStyle = '#1b303e';
+  ctx.font = '600 2.9px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText('N', cx, cz - 9.6);
   ctx.fillText('S', cx, cz + 12.2);
@@ -128,12 +127,12 @@ function drawAtlas(canvas, land, islands, fort) {
   ctx.fillText('E', cx + 11.2, cz + 1.1);
 
   // Subtle chart frame & grid labels
-  ctx.fillStyle = 'rgba(20, 60, 78, 0.55)';
-  ctx.font = 'bold 2.6px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(24, 44, 58, 0.48)';
+  ctx.font = '600 2.4px system-ui, sans-serif';
   for (let k = 0; k < 8; k++) ctx.fillText(String.fromCharCode(65 + k), -88 + k * 25, -88.8);
   for (let k = 0; k < 6; k++) ctx.fillText(String(k + 1), -99.6, -77 + 25 * k);
-  ctx.strokeStyle = 'rgba(20, 60, 78, 0.35)';
-  ctx.lineWidth = 0.35;
+  ctx.strokeStyle = 'rgba(24, 44, 58, 0.28)';
+  ctx.lineWidth = 0.28;
   ctx.strokeRect(-101.6, -91.6, 203.2, 155.2);
 
   // Rasterize actual island meshes from land geometry

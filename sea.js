@@ -28,12 +28,12 @@ function createFoamTexture(THREE) {
   const cx = size / 2;
   const cy = size / 2;
 
-  // Soft stylized ring + creamy center for cute cartoon sea foam
+  // Soft translucent sea-mist streak for subtle Nordic wake disturbance
   const core = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.48);
-  core.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
-  core.addColorStop(0.45, 'rgba(236, 253, 252, 0.78)');
-  core.addColorStop(0.76, 'rgba(210, 248, 247, 0.32)');
-  core.addColorStop(1.0, 'rgba(210, 248, 247, 0.0)');
+  core.addColorStop(0.0, 'rgba(235, 244, 246, 0.72)');
+  core.addColorStop(0.45, 'rgba(216, 232, 238, 0.42)');
+  core.addColorStop(0.76, 'rgba(196, 218, 226, 0.14)');
+  core.addColorStop(1.0, 'rgba(196, 218, 226, 0.0)');
   ctx.fillStyle = core;
   ctx.fillRect(0, 0, size, size);
 
@@ -56,10 +56,10 @@ export function createSea(THREE, scene, islands) {
     time: { value: 0 },
     reefs: { value: islands.map(p => new THREE.Vector3(p.x, p.z, p.r)) },
     vessel: { value: new THREE.Vector4() },
-    sunDir: { value: new THREE.Vector3(-0.56, 0.66, -0.49).normalize() },
-    fogColor: { value: new THREE.Color(0x9ee3f0) },
-    fogNear: { value: 70 },
-    fogFar: { value: 260 }
+    sunDir: { value: new THREE.Vector3(-0.62, 0.44, -0.65).normalize() },
+    fogColor: { value: new THREE.Color(0xc8d6dc) },
+    fogNear: { value: 68 },
+    fogFar: { value: 255 }
   };
 
   // Large ocean sheet that snaps in grid steps around the ship so waves stay locked in world space.
@@ -150,20 +150,20 @@ export function createSea(THREE, scene, islands) {
           float ndotl = clamp(dot(normal, sunDir), 0.0, 1.0);
           float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.4);
 
-          // Rich Sea-of-Thieves Caribbean turquoise palette with deep troughs & glowing translucent crests
+          // Nordic fjord steel-slate ocean palette: deep slate troughs, misty jade crests, silver sky Fresnel
           float macroColor = fbm(p * 0.045 + vec2(t * 0.02, -t * 0.015));
-          vec3 deepSea   = vec3(0.009, 0.145, 0.275);
-          vec3 midSea    = vec3(0.022, 0.345, 0.475);
-          vec3 sunCrest  = vec3(0.075, 0.605, 0.640);
+          vec3 deepSea   = vec3(0.032, 0.088, 0.135);
+          vec3 midSea    = vec3(0.078, 0.185, 0.242);
+          vec3 sunCrest  = vec3(0.175, 0.322, 0.372);
 
-          float litBand = smoothstep(0.24, 0.84, ndotl);
-          vec3 color = mix(deepSea, midSea, litBand * 0.78 + macroColor * 0.22);
-          float crestGlow = smoothstep(0.02, 0.34, vWaveH + (h0 - 0.5) * 0.16) * (0.40 + 0.60 * litBand);
-          color = mix(color, sunCrest, crestGlow * 0.62);
+          float litBand = smoothstep(0.20, 0.86, ndotl);
+          vec3 color = mix(deepSea, midSea, litBand * 0.76 + macroColor * 0.24);
+          float crestGlow = smoothstep(0.04, 0.34, vWaveH + (h0 - 0.5) * 0.15) * (0.35 + 0.65 * litBand);
+          color = mix(color, sunCrest, crestGlow * 0.52);
 
-          // Crisp sky reflection + subtle ripple glint
-          vec3 skyTint = vec3(0.42, 0.82, 0.94);
-          color = mix(color, skyTint, clamp(fresnel * 0.42, 0.0, 0.38));
+          // Crisp Scandinavian silver-mist sky reflection
+          vec3 skyTint = vec3(0.68, 0.78, 0.83);
+          color = mix(color, skyTint, clamp(fresnel * 0.58, 0.0, 0.52));
 
           // Island shallow lagoons, stylized caustics, and lively cartoon surf rings
           float shore = 0.0;
@@ -188,45 +188,45 @@ export function createSea(THREE, scene, islands) {
             breaker = max(breaker, max(band1 * smoothstep(0.22, 0.62, rippleGrain), beachRim * 0.95));
           }
 
-          vec3 lagoonColor = vec3(0.23, 0.82, 0.77);
-          vec3 sandGlow    = vec3(0.56, 0.92, 0.80);
-          color = mix(color, lagoonColor, shore * 0.82);
-          color = mix(color, sandGlow, shallowSand * 0.45);
+          vec3 lagoonColor = vec3(0.22, 0.42, 0.46);
+          vec3 sandGlow    = vec3(0.44, 0.57, 0.57);
+          color = mix(color, lagoonColor, shore * 0.74);
+          color = mix(color, sandGlow, shallowSand * 0.36);
 
-          // Painterly shallow-water caustics
+          // Subtle Nordic shallow-water caustics
           vec2 cWarp = vec2(noise(p * 0.35 + t * 0.11), noise(p * 0.31 - t * 0.09));
           float causticPattern = abs(sin(p.x * 1.15 + cWarp.y * 4.2 + t * 0.32) + cos(p.y * 1.25 + cWarp.x * 4.0 - t * 0.25));
-          float caustics = (1.0 - smoothstep(0.02, 0.18, causticPattern)) * shore;
-          color += vec3(0.16, 0.20, 0.14) * caustics;
+          float caustics = (1.0 - smoothstep(0.02, 0.16, causticPattern)) * shore;
+          color += vec3(0.09, 0.12, 0.13) * caustics;
 
-          // Subtle Wind-Waker style open-ocean foam wisps on tallest crests
+          // Subtle cold sea-spray wisps on tallest crests
           float wispNoise = fbm(p * 0.48 + vec2(t * 0.18, -t * 0.12));
-          float openFoam = smoothstep(0.68, 0.82, wispNoise) * smoothstep(0.14, 0.34, vWaveH);
-          color = mix(color, vec3(0.84, 0.98, 0.98), openFoam * 0.34);
+          float openFoam = smoothstep(0.70, 0.84, wispNoise) * smoothstep(0.15, 0.34, vWaveH);
+          color = mix(color, vec3(0.84, 0.90, 0.93), openFoam * 0.28);
 
-          // Crisp stylized sun specular sparkles
+          // Low Nordic champagne sun glints across ripples
           vec3 halfVec = normalize(sunDir + viewDir);
-          float spec = pow(max(dot(normal, halfVec), 0.0), 86.0);
-          float sparkle = smoothstep(0.32, 0.75, spec) * smoothstep(0.38, 0.72, n2);
-          color += vec3(1.0, 0.96, 0.82) * (spec * 0.42 + sparkle * 0.72);
+          float spec = pow(max(dot(normal, halfVec), 0.0), 110.0);
+          float sparkle = smoothstep(0.30, 0.76, spec) * smoothstep(0.40, 0.74, n2);
+          color += vec3(0.98, 0.92, 0.80) * (spec * 0.48 + sparkle * 0.62);
 
-          // Vessel soft water shadow + crisp bow foam collar
+          // Vessel soft water shadow + refined bow foam collar
           vec2 rel = p - vessel.xy;
           vec2 boat = vec2(
             dot(rel, vec2(cos(vessel.z), -sin(vessel.z))),
             dot(rel, vec2(sin(vessel.z),  cos(vessel.z)))
           );
           float hullShadow = length((boat - vec2(0.18, 0.25)) / vec2(2.35, 5.45));
-          color *= 1.0 - 0.32 * (1.0 - smoothstep(0.62, 1.3, hullShadow));
+          color *= 1.0 - 0.38 * (1.0 - smoothstep(0.62, 1.3, hullShadow));
 
           float bowDist = length(boat / vec2(2.05, 5.05));
-          float bowCollar = (1.0 - smoothstep(0.02, 0.16, abs(bowDist - 1.0)))
+          float bowCollar = (1.0 - smoothstep(0.02, 0.15, abs(bowDist - 1.0)))
             * (1.0 - smoothstep(-3.2, 2.2, boat.y))
-            * smoothstep(0.15, 0.62, rippleGrain)
-            * clamp(0.22 + abs(vessel.w) * 0.14, 0.0, 1.0);
+            * smoothstep(0.18, 0.64, rippleGrain)
+            * clamp(0.18 + abs(vessel.w) * 0.13, 0.0, 1.0);
 
-          vec3 foamWhite = vec3(0.97, 0.995, 0.99);
-          color = mix(color, foamWhite, clamp(max(bowCollar, breaker), 0.0, 1.0) * 0.92);
+          vec3 foamWhite = vec3(0.88, 0.93, 0.95);
+          color = mix(color, foamWhite, clamp(max(bowCollar, breaker * 0.78), 0.0, 1.0) * 0.82);
 
           // Seamless linear fog matching scene.fog so ocean melts cleanly into the sky horizon
           float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
@@ -247,9 +247,9 @@ export function createSea(THREE, scene, islands) {
   const maxWake = 150;
   const foamMat = new THREE.MeshBasicMaterial({
     map: foamTex,
-    color: 0xffffff,
+    color: 0xdbe7ec,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.46,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2
@@ -334,13 +334,13 @@ export function createSea(THREE, scene, islands) {
 
       stamp.position.set(sx, height(sx, sz, t) + 0.08, sz);
       stamp.rotation.set(-Math.PI / 2, 0, -s.heading + s.side * 0.35, 'YXZ');
-      stamp.scale.set(scale * (s.side === 0 ? 1.0 : 0.78), scale * 1.15, 1);
+      stamp.scale.set(scale * (s.side === 0 ? 0.85 : 0.56), scale * 1.85, 1);
       stamp.updateMatrix();
       foam.setMatrixAt(i, stamp.matrix);
 
-      // Gentle turquoise-white tint fade
+      // Silvery Nordic sea-mist wake fade
       const fade = 1 - f * f;
-      wakeColor.setRGB(0.82 + 0.18 * fade, 0.96 + 0.04 * fade, 0.97 + 0.03 * fade);
+      wakeColor.setRGB(0.76 + 0.18 * fade, 0.84 + 0.12 * fade, 0.88 + 0.10 * fade);
       foam.setColorAt(i, wakeColor);
     }
     foam.instanceMatrix.needsUpdate = true;

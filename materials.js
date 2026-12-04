@@ -1,11 +1,12 @@
-// Procedural stylized PBR material library (Sea of Thieves / Bruno Simon hand-painted look):
-// - Real PMREM tropical sky+ocean IBL environment map so metals, wood and wet sand reflect naturally
-// - Angle-creased smooth normal builder to eliminate harsh faceted origami polygons
-// - Triplanar painterly grain, wood planks, linen weave + sail translucency, wet shoreline sheen
+// Procedural Nordic coastal PBR material library:
+// - Unified low-angle Scandinavian morning sky+fjord PMREM environment map
+// - Angle-creased smooth normal builder for clean architectural & natural forms
+// - Clean matte-mineral painterly grading (no noisy screen-space bump artifacts)
+// - Weathered Nordic timber, muted brushed pewter-brass, unbleached linen sails, boreal foliage
 
 /**
- * Generates an HDR-like procedural tropical sky & ocean environment map via PMREMGenerator.
- * Gives brass, wrought iron, wet beaches, crystals and satin wood genuine environmental reflections.
+ * Generates an HDR-like procedural Nordic misty fjord & sky environment map via PMREMGenerator.
+ * Gives brass, wrought iron, wet granite beaches, crystals and satin timber natural cool reflections.
  */
 export function buildEnvironment(THREE, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -28,25 +29,25 @@ export function buildEnvironment(THREE, renderer) {
         void main() {
           vec3 d = normalize(vDir);
           float y = d.y;
-          vec3 nadir   = vec3(0.06, 0.34, 0.44);
-          vec3 horizon = vec3(0.74, 0.94, 0.96);
-          vec3 midSky  = vec3(0.32, 0.72, 0.95);
-          vec3 zenith  = vec3(0.16, 0.48, 0.85);
+          vec3 nadir   = vec3(0.06, 0.14, 0.20);
+          vec3 horizon = vec3(0.76, 0.83, 0.86);
+          vec3 midSky  = vec3(0.42, 0.56, 0.66);
+          vec3 zenith  = vec3(0.19, 0.31, 0.42);
 
           vec3 col = y < 0.0
             ? mix(horizon, nadir, smoothstep(0.0, -0.45, y))
-            : mix(horizon, midSky, smoothstep(0.0, 0.38, y));
-          col = mix(col, zenith, smoothstep(0.35, 0.95, y));
+            : mix(horizon, midSky, smoothstep(0.0, 0.36, y));
+          col = mix(col, zenith, smoothstep(0.32, 0.95, y));
 
-          // Bright warm HDR sun lobe for crisp specular reflections on brass & water
-          vec3 sunDir = normalize(vec3(-0.56, 0.62, -0.46));
+          // Unified low-angle pale champagne Nordic sun lobe
+          vec3 sunDir = normalize(vec3(-0.62, 0.44, -0.65));
           float sunDot = max(dot(d, sunDir), 0.0);
-          col += vec3(3.2, 2.5, 1.45) * pow(sunDot, 24.0);
-          col += vec3(6.5, 5.8, 4.2) * smoothstep(0.985, 0.998, sunDot);
+          col += vec3(2.2, 1.85, 1.35) * pow(sunDot, 20.0);
+          col += vec3(5.2, 4.7, 3.8) * smoothstep(0.986, 0.998, sunDot);
 
-          // Soft warm bounce cloud lobe opposite sun
-          vec3 bounceDir = normalize(vec3(0.55, 0.28, 0.60));
-          col += vec3(0.55, 0.46, 0.34) * pow(max(dot(d, bounceDir), 0.0), 4.0);
+          // Cool misty cloud bounce opposite sun
+          vec3 bounceDir = normalize(vec3(0.58, 0.24, 0.62));
+          col += vec3(0.32, 0.40, 0.46) * pow(max(dot(d, bounceDir), 0.0), 4.0);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -55,7 +56,7 @@ export function buildEnvironment(THREE, renderer) {
   );
   envScene.add(skyDome);
 
-  const renderTarget = pmrem.fromScene(envScene, 0.035);
+  const renderTarget = pmrem.fromScene(envScene, 0.04);
   skyDome.geometry.dispose();
   skyDome.material.dispose();
   pmrem.dispose();
@@ -170,16 +171,17 @@ float mTriNoise(vec3 pos, vec3 nrm, float scale) {
 `;
 
 /**
- * Hand-painted island terrain & architecture PBR material:
- * - Wet glossy tide band right along the shoreline
- * - Painterly gouache brush variation (breaks up plastic solid triangles)
- * - Rock/sand/grass micro-roughness & subtle height AO
+ * Nordic matte-mineral island terrain & architecture PBR material:
+ * - Restrained Scandinavian desaturation + cool slate harmony (removes candy plastic colors)
+ * - Wet glossy tide band along the shoreline
+ * - Subtle stratified basalt cliff banding & grounded height AO
+ * - Clean shading with no screen-space dFdx/dFdy pixel shimmer
  */
 export function createPaintedWorldMaterial(THREE) {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.84,
-    metalness: 0.03,
+    roughness: 0.88,
+    metalness: 0.02,
     side: THREE.DoubleSide
   });
 
@@ -199,51 +201,39 @@ export function createPaintedWorldMaterial(THREE) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 wn = normalize(vWorldN);
-        float brushMacro = mTriNoise(vWorldP, wn, 0.26);
-        float brushFine  = mTriNoise(vWorldP + vec3(11.3, 4.7, -8.2), wn, 1.15);
-        float strata     = mNoise(vec2(vWorldP.x * 0.18 + vWorldP.z * 0.18, vWorldP.y * 1.35));
+        float brushMacro = mTriNoise(vWorldP, wn, 0.16);
+        float brushFine  = mTriNoise(vWorldP + vec3(11.3, 4.7, -8.2), wn, 0.65);
+        float strata     = mNoise(vec2(vWorldP.x * 0.14 + vWorldP.z * 0.14, vWorldP.y * 0.95));
 
-        // Detect wet shoreline zone near sea level (y = 0..1.65)
-        float wetness = (1.0 - smoothstep(0.1, 1.85, vWorldP.y)) * smoothstep(0.15, 0.85, wn.y);
+        // Nordic editorial color grading: calm down oversaturated vertex colors into cohesive mineral tones
+        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 muted = mix(vec3(lum), diffuseColor.rgb, 0.64);
+        diffuseColor.rgb = muted * vec3(0.95, 0.97, 1.01);
 
-        // Richer painterly pigment contrast & tactile gouache texture (kills pastel flatness)
-        float pigment = (brushMacro - 0.5) * 0.22 + (brushFine - 0.5) * 0.12;
-        diffuseColor.rgb *= 0.88 + pigment;
+        // Soft matte mineral tonal variation (gentle & clean)
+        float pigment = (brushMacro - 0.5) * 0.14 + (brushFine - 0.5) * 0.06;
+        diffuseColor.rgb *= 0.93 + pigment;
 
-        // Cliff/vertical wall striations & cozy cavity darkening
-        float cliffMask = 1.0 - smoothstep(0.35, 0.78, abs(wn.y));
-        diffuseColor.rgb *= 1.0 - cliffMask * (0.18 * (1.0 - strata));
+        // Basalt cliff striations & cool vertical face depth
+        float cliffMask = 1.0 - smoothstep(0.32, 0.78, abs(wn.y));
+        diffuseColor.rgb *= 1.0 - cliffMask * (0.16 * (1.0 - strata));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.84, 0.90, 0.96), cliffMask * 0.34);
 
-        // Wet sand darkens warmly like real sun-kissed Caribbean beaches
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.68, 0.72, 0.69), wetness * 0.72);
+        // Wet dark Nordic coastal pebble/rock zone near waterline
+        float wetness = (1.0 - smoothstep(0.05, 1.75, vWorldP.y)) * smoothstep(0.12, 0.85, wn.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.63, 0.68), wetness * 0.78);
 
-        // Grounded ambient occlusion near waterline & warm sunlit richness
-        float baseAO = smoothstep(-0.6, 1.6, vWorldP.y);
-        diffuseColor.rgb *= mix(0.80, 1.02, baseAO * 0.68 + clamp(wn.y * 0.5 + 0.5, 0.0, 1.0) * 0.32);
-        `
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        // Procedural triplanar micro-bump (sand ripples, chiseled rock, painterly brushwork)
-        vec3 bN = normalize(vWorldN);
-        float bumpScale = mix(1.45, 0.95, smoothstep(0.4, 0.85, abs(bN.y)));
-        float bumpH = mTriNoise(vWorldP, bN, bumpScale) * 0.65 + mTriNoise(vWorldP * 2.4, bN, bumpScale) * 0.35;
-        vec3 dPosX = dFdx(vWorldP);
-        vec3 dPosY = dFdy(vWorldP);
-        vec3 surfGrad = normalize(cross(dPosX, dPosY) + 1e-5);
-        float dBx = dFdx(bumpH);
-        float dBy = dFdy(bumpH);
-        float bumpStrength = mix(0.42, 0.22, smoothstep(0.45, 0.85, abs(bN.y)));
-        normal = normalize(normal - (dBx * vec3(1.0, 0.0, 0.0) + dBy * vec3(0.0, 1.0, 0.0)) * bumpStrength * 14.0);
+        // Grounded ambient occlusion near waterline & soft cool sky bounce on upper faces
+        float baseAO = smoothstep(-0.5, 1.8, vWorldP.y);
+        diffuseColor.rgb *= mix(0.76, 1.02, baseAO * 0.70 + clamp(wn.y * 0.5 + 0.5, 0.0, 1.0) * 0.30);
         `
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float rGrain = mTriNoise(vWorldP, normalize(vWorldN), 0.75);
-        float rWet = (1.0 - smoothstep(0.1, 1.75, vWorldP.y)) * smoothstep(0.15, 0.85, normalize(vWorldN).y);
-        roughnessFactor = clamp(roughnessFactor + (rGrain - 0.5) * 0.28 - rWet * 0.62, 0.14, 0.96);
+        float rGrain = mTriNoise(vWorldP, normalize(vWorldN), 0.55);
+        float rWet = (1.0 - smoothstep(0.05, 1.65, vWorldP.y)) * smoothstep(0.12, 0.85, normalize(vWorldN).y);
+        roughnessFactor = clamp(roughnessFactor + (rGrain - 0.5) * 0.16 - rWet * 0.58, 0.18, 0.96);
         `
       );
   };
@@ -252,15 +242,15 @@ export function createPaintedWorldMaterial(THREE) {
 }
 
 /**
- * Hand-painted Sea-of-Thieves carved timber hull & deck material:
- * - Stretched wood grain along the ship's Z axis + plank seams
- * - Subtle wear highlights + realistic satin-varnished roughness modulation
+ * Weathered Nordic cedar & pine hull/deck timber material:
+ * - Subtle stretched wood fibers & plank seams without noisy screen-space bump artifacts
+ * - Restrained Scandinavian warmth with damp waterline darkening
  */
 export function createPaintedWoodMaterial(THREE) {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.66,
-    metalness: 0.06,
+    roughness: 0.72,
+    metalness: 0.04,
     side: THREE.DoubleSide
   });
 
@@ -279,39 +269,30 @@ export function createPaintedWoodMaterial(THREE) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        // Wood fiber grain stretched along the hull length (Z) and mast height (Y)
+        // Subtle Nordic driftwood desaturation so hull sits gracefully in cool fjord light
+        float wLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(wLum), diffuseColor.rgb, 0.72);
+
         vec2 plankCoord = abs(vLocalN.y) > 0.65
           ? vec2(vLocalP.x * 5.2, vLocalP.z * 0.65)
           : vec2(vLocalP.y * 4.8, vLocalP.z * 0.72 + vLocalP.x * 0.72);
-        float grain = mFbm(plankCoord * vec2(2.2, 1.4));
-        float rings = sin(plankCoord.x * 3.8 + grain * 4.5) * 0.5 + 0.5;
-        float plankSeam = smoothstep(0.92, 1.0, abs(fract(plankCoord.x * 0.68) * 2.0 - 1.0));
+        float grain = mFbm(plankCoord * vec2(2.0, 1.3));
+        float rings = sin(plankCoord.x * 3.6 + grain * 4.0) * 0.5 + 0.5;
+        float plankSeam = smoothstep(0.93, 1.0, abs(fract(plankCoord.x * 0.68) * 2.0 - 1.0));
 
-        // Warm weathered wood variation + crisp seam darkening
-        diffuseColor.rgb *= 0.84 + 0.18 * rings + (grain - 0.5) * 0.14;
-        diffuseColor.rgb *= 1.0 - plankSeam * 0.28;
+        diffuseColor.rgb *= 0.87 + 0.14 * rings + (grain - 0.5) * 0.10;
+        diffuseColor.rgb *= 1.0 - plankSeam * 0.24;
 
-        // Subtle sunlit upward sheen & keel waterline darkening
         float keelWet = 1.0 - smoothstep(-0.3, 0.65, vLocalP.y);
-        diffuseColor.rgb *= mix(1.0, 0.68, keelWet);
-        `
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        vec2 wpCoord = abs(vLocalN.y) > 0.65
-          ? vec2(vLocalP.x * 5.2, vLocalP.z * 0.65)
-          : vec2(vLocalP.y * 4.8, vLocalP.z * 0.72 + vLocalP.x * 0.72);
-        float wBump = mFbm(wpCoord * vec2(2.4, 1.5)) - smoothstep(0.92, 1.0, abs(fract(wpCoord.x * 0.68) * 2.0 - 1.0)) * 0.5;
-        normal = normalize(normal - vec3(dFdx(wBump), dFdy(wBump), 0.0) * 6.5);
+        diffuseColor.rgb *= mix(1.0, 0.64, keelWet);
         `
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float wGrain = mNoise(vec2(vLocalP.y * 6.0 + vLocalP.x * 5.0, vLocalP.z * 1.4));
+        float wGrain = mNoise(vec2(vLocalP.y * 5.0 + vLocalP.x * 4.5, vLocalP.z * 1.2));
         float wWet = 1.0 - smoothstep(-0.3, 0.65, vLocalP.y);
-        roughnessFactor = clamp(roughnessFactor + (wGrain - 0.5) * 0.28 - wWet * 0.42, 0.18, 0.90);
+        roughnessFactor = clamp(roughnessFactor + (wGrain - 0.5) * 0.20 - wWet * 0.42, 0.22, 0.92);
         `
       );
   };
@@ -320,13 +301,13 @@ export function createPaintedWoodMaterial(THREE) {
 }
 
 /**
- * Brushed pirate brass material with organic roughness patina for rails, trims and figurehead accents.
+ * Brushed Nordic antique brass material with subtle patina for rails, trims and figurehead accents.
  */
 export function createBrassMaterial(THREE) {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.28,
-    metalness: 0.78,
+    roughness: 0.34,
+    metalness: 0.74,
     side: THREE.DoubleSide
   });
 
@@ -338,10 +319,17 @@ export function createBrassMaterial(THREE) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLocalP;\n${NOISE_GLSL}`)
       .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float bLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(bLum), diffuseColor.rgb, 0.68) * vec3(0.96, 0.94, 0.90);
+        `
+      )
+      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         float patina = mFbm(vLocalP.xz * 3.5 + vLocalP.y * 2.8);
-        roughnessFactor = clamp(roughnessFactor + (patina - 0.5) * 0.22, 0.14, 0.52);
+        roughnessFactor = clamp(roughnessFactor + (patina - 0.5) * 0.20, 0.18, 0.56);
         `
       );
   };
@@ -350,13 +338,13 @@ export function createBrassMaterial(THREE) {
 }
 
 /**
- * Heavy woven sailcloth material with wind vertex billowing, linen cross-hatch texture,
- * stitched panel seams and warm sunlit subsurface translucency.
+ * Unbleached Scandinavian sailcloth material with wind billowing, linen weave,
+ * stitched panel seams and soft low-sun subsurface translucency.
  */
 export function createCanvasSailMaterial(THREE, tideTime) {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.80,
+    roughness: 0.84,
     metalness: 0.0,
     side: THREE.DoubleSide
   });
@@ -381,23 +369,25 @@ export function createCanvasSailMaterial(THREE, tideTime) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        // Woven canvas cross-hatch + subtle cloth crease shading
+        float sLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(sLum), diffuseColor.rgb, 0.66);
+
         float weaveX = sin(vSailP.x * 46.0) * 0.5 + 0.5;
         float weaveY = sin(vSailP.y * 46.0) * 0.5 + 0.5;
-        float clothGrain = mFbm(vSailP.xy * 3.2);
+        float clothGrain = mFbm(vSailP.xy * 3.0);
         float panelSeam = smoothstep(0.95, 1.0, abs(fract(vSailP.y * 1.45) * 2.0 - 1.0));
 
-        diffuseColor.rgb *= 0.94 + 0.05 * (weaveX * 0.5 + weaveY * 0.5) + (clothGrain - 0.5) * 0.09;
-        diffuseColor.rgb *= 1.0 - panelSeam * 0.14;
+        diffuseColor.rgb *= 0.94 + 0.04 * (weaveX * 0.5 + weaveY * 0.5) + (clothGrain - 0.5) * 0.07;
+        diffuseColor.rgb *= 1.0 - panelSeam * 0.13;
         `
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        // Warm backlit subsurface translucency when sun shines behind the sailcloth
-        vec3 sunDir = normalize(vec3(-0.56, 0.62, -0.46));
-        float backLit = pow(clamp(dot(-normalize(vSailWorldN), sunDir) * 0.5 + 0.5, 0.0, 1.0), 1.8);
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.24, 0.18, 0.10) * backLit;
+        // Soft champagne backlit translucency aligned with unified Nordic sun
+        vec3 sunDir = normalize(vec3(-0.62, 0.44, -0.65));
+        float backLit = pow(clamp(dot(-normalize(vSailWorldN), sunDir) * 0.5 + 0.5, 0.0, 1.0), 2.0);
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.18, 0.16, 0.12) * backLit;
         `
       );
   };
@@ -406,13 +396,13 @@ export function createCanvasSailMaterial(THREE, tideTime) {
 }
 
 /**
- * Stylized sunlit foliage material for round chibi bushes (painterly mottling + warm subsurface rim).
+ * Nordic boreal moss & spruce foliage material (cool silver-sage crown + deep fjord-pine shadow).
  */
 export function createFoliageMaterial(THREE, hex) {
   const mat = new THREE.MeshStandardMaterial({
     color: hex,
-    roughness: 0.78,
-    metalness: 0.02
+    roughness: 0.86,
+    metalness: 0.01
   });
 
   mat.onBeforeCompile = shader => {
@@ -431,12 +421,11 @@ export function createFoliageMaterial(THREE, hex) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 ln = normalize(vLeafN);
-        float dapple = mTriNoise(vLeafPos, ln, 0.95);
+        float dapple = mTriNoise(vLeafPos, ln, 0.82);
         float topSun = smoothstep(-0.25, 0.85, ln.y);
-        // Sun-kissed warm yellow-green crown + rich deep emerald underside
-        vec3 warmCrown = diffuseColor.rgb * vec3(1.16, 1.12, 0.76);
-        vec3 coolUnder = diffuseColor.rgb * vec3(0.56, 0.78, 0.76);
-        diffuseColor.rgb = mix(coolUnder, warmCrown, clamp(topSun * 0.75 + dapple * 0.38, 0.0, 1.0));
+        vec3 coolCrown = diffuseColor.rgb * vec3(1.06, 1.08, 1.02);
+        vec3 deepSpruce = diffuseColor.rgb * vec3(0.52, 0.64, 0.72);
+        diffuseColor.rgb = mix(deepSpruce, coolCrown, clamp(topSun * 0.74 + dapple * 0.32, 0.0, 1.0));
         `
       );
   };
@@ -445,9 +434,9 @@ export function createFoliageMaterial(THREE, hex) {
 }
 
 /**
- * Canvas-baked hand-painted wood plank texture (for crates, barrels, cannon carriages, capstan).
+ * Canvas-baked weathered Nordic timber texture (for crates, barrels, cannon carriages, capstan).
  */
-export function createWoodPropTexture(THREE, baseHex = '#a8693b', darkHex = '#6c3e20') {
+export function createWoodPropTexture(THREE, baseHex = '#7c6552', darkHex = '#4b3c31') {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -457,10 +446,9 @@ export function createWoodPropTexture(THREE, baseHex = '#a8693b', darkHex = '#6c
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
 
-  // Hand-painted wood fibers
   for (let i = 0; i < 65; i++) {
     const y = (i / 65) * size;
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 224, 175, 0.14)' : 'rgba(55, 26, 10, 0.14)';
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(232, 224, 212, 0.11)' : 'rgba(28, 22, 18, 0.14)';
     ctx.lineWidth = 1 + (i % 3);
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -468,10 +456,9 @@ export function createWoodPropTexture(THREE, baseHex = '#a8693b', darkHex = '#6c
     ctx.stroke();
   }
 
-  // Plank grooves
   ctx.fillStyle = darkHex;
   for (const y of [0, 32, 64, 96]) {
-    ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = 0.42;
     ctx.fillRect(0, y, size, 2.5);
   }
   ctx.globalAlpha = 1;
@@ -493,14 +480,14 @@ export function createIronPropTexture(THREE) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#333b46';
+  ctx.fillStyle = '#2d3740';
   ctx.fillRect(0, 0, size, size);
 
   for (let i = 0; i < 180; i++) {
     const x = (i * 37) % size;
     const y = (i * 53) % size;
     const r = 3 + (i % 7);
-    ctx.fillStyle = i % 2 ? 'rgba(200, 225, 240, 0.06)' : 'rgba(10, 14, 20, 0.12)';
+    ctx.fillStyle = i % 2 ? 'rgba(200, 218, 228, 0.05)' : 'rgba(10, 14, 20, 0.12)';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();

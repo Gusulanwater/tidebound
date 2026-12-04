@@ -110,7 +110,7 @@ export function createIslandLettering(islands, host, dock, indicator) {
       element.style.opacity = String(0.35 + 0.65 * strength);
       element.style.setProperty(
         '--script-size',
-        MathUtils.clamp(Math.min(width, height) * 0.044, 22, 34) * (0.82 + 0.18 * strength) + 'px'
+        MathUtils.clamp(Math.min(width, height) * 0.024, 15, 21) * (0.9 + 0.1 * strength) + 'px'
       );
     }
   };
