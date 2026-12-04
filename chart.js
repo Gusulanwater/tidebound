@@ -1,4 +1,4 @@
-import { sectionForIsland } from './personal.js';
+import { sectionForIsland, projectForIsland } from './personal.js';
 
 // Stylized illustrated archipelago chart: rasterizes real island terrain over a warm turquoise sea chart.
 const bounds = { left: -103, top: -93, width: 206, height: 158 };
@@ -238,13 +238,17 @@ export function makeChart(land, islands, fort) {
       pin.append(name);
 
       const section = sectionForIsland(p.name);
-      if (section || p.facility) {
+      const project = projectForIsland(p.name);
+      if (section || project || p.facility) {
         const label = document.createElement('small');
-        label.textContent = section?.title ?? p.facility;
+        label.textContent = section?.title ?? (project ? project.title + ' ↗' : p.facility);
         pin.append(label);
         pin.dataset.featured = 'true';
       }
-      pin.setAttribute('aria-label', '抵达' + p.name + '锚地' + (section ? '，查看' + section.title : ''));
+      pin.setAttribute(
+        'aria-label',
+        '抵达' + p.name + '锚地' + (section ? '，查看' + section.title : project ? '，跳转' + project.title : '')
+      );
       position(pin, p.x, p.z);
       host.append(pin);
     }
