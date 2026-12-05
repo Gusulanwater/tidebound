@@ -15,11 +15,11 @@ export const portfolioProjects = [
     url: 'http://127.0.0.1:4173/'
   },
   {
-    id: 'shisiping',
+    id: 'annotation-platform',
     island: '沉船湾',
-    title: '图生视频评测平台',
+    title: '图生视频评测标注平台',
     summary: '图生视频美学评测标注与模型评测平台。',
-    url: 'https://shisiping.cn/'
+    url: 'http://8.148.29.132:3000'
   }
 ];
 
